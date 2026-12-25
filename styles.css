@@ -4,34 +4,34 @@
   --font-body: 'Manrope', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
 
-  --color-bg-0: #110d0d;
-  --color-bg-1: #191213;
-  --color-bg-2: #261a18;
-  --color-surface: #191213;
-  --color-surface-elev: #281b1a;
-  --color-border: #554139;
-  --color-border-strong: #755649;
-  --color-text-primary: #f6eee3;
-  --color-text-secondary: #ddceb8;
-  --color-text-muted: #b59f88;
-  --color-accent-primary: #e2b36e;
-  --color-accent-secondary: #c06b45;
-  --color-success: #93bc98;
-  --color-warning: #e2b36e;
-  --color-error: #e18b82;
-  --color-link: #e3b571;
-  --color-link-hover: #f0c98f;
-  --color-focus: #e2b36e;
+  --color-bg-0: #061b2d;
+  --color-bg-1: #09243a;
+  --color-bg-2: #103653;
+  --color-surface: #0b2942;
+  --color-surface-elev: #123b5a;
+  --color-border: #1e5274;
+  --color-border-strong: #2c7398;
+  --color-text-primary: #f5fbff;
+  --color-text-secondary: #c9e2ef;
+  --color-text-muted: #8fb4c8;
+  --color-accent-primary: #39c7f3;
+  --color-accent-secondary: #ffb52b;
+  --color-success: #80d9b1;
+  --color-warning: #ffb52b;
+  --color-error: #ff8e87;
+  --color-link: #69d9fa;
+  --color-link-hover: #ffca59;
+  --color-focus: #39c7f3;
 
-  --bg-gradient-a: rgba(214, 121, 68, 0.16);
-  --bg-gradient-b: rgba(219, 170, 97, 0.13);
-  --chart-temp-fill-strong: rgba(226, 179, 110, 0.38);
-  --chart-temp-fill-soft: rgba(226, 179, 110, 0.06);
-  --chart-temp-line: #edc58a;
-  --chart-precip-bar: rgba(192, 119, 86, 0.46);
-  --chart-wind-line: #edc58a;
-  --chart-grid: rgba(131, 97, 82, 0.26);
-  --chart-now-line: rgba(237, 197, 138, 0.82);
+  --bg-gradient-a: rgba(25, 174, 230, 0.16);
+  --bg-gradient-b: rgba(255, 181, 43, 0.12);
+  --chart-temp-fill-strong: rgba(57, 199, 243, 0.36);
+  --chart-temp-fill-soft: rgba(57, 199, 243, 0.06);
+  --chart-temp-line: #6bdcff;
+  --chart-precip-bar: rgba(255, 181, 43, 0.56);
+  --chart-wind-line: #ffca59;
+  --chart-grid: rgba(143, 180, 200, 0.24);
+  --chart-now-line: rgba(255, 181, 43, 0.84);
 
   --max-width: 1520px;
   --flow-panel-max: 560px;
@@ -116,9 +116,8 @@ a:focus-visible {
 .top-banner {
   height: clamp(188px, 24vw, 280px);
   width: 100%;
-  background:
-    linear-gradient(180deg, rgba(8, 8, 8, 0.2), rgba(8, 8, 8, 0.45)),
-    url('assets/SNEZweather.jpg?v=20260218d') center/cover no-repeat;
+  background: #06233a url('assets/SNEZWEATHER-logo.png?v=20261225') center/contain no-repeat;
+  border-bottom: 1px solid rgba(57, 199, 243, 0.34);
 }
 
 .sidebar nav {
@@ -288,8 +287,9 @@ select,
   gap: 0.6rem;
   padding: 0.9rem 1rem;
   background:
-    linear-gradient(180deg, rgba(4, 8, 18, 0.2), rgba(4, 8, 18, 0.62)),
-    url('assets/sne_weather.jpg?v=20260218c') center 46%/cover no-repeat;
+    radial-gradient(circle at 50% 0%, rgba(57, 199, 243, 0.18), transparent 58%),
+    linear-gradient(145deg, #06233a, #0b2942 58%, #09243a);
+  border-color: rgba(57, 199, 243, 0.45);
   overflow: visible;
 }
 
@@ -1142,7 +1142,7 @@ select,
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center top;
-    background-color: #080707;
+    background-color: #06233a;
   }
 
   .sidebar nav {
