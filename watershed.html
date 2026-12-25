@@ -8,13 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=20261225-logo" />
     <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css" />
     <script src="https://js.arcgis.com/4.32/"></script>
     <style>
       .watershed-page .content-wrap { width: min(1520px, 96vw); }
       .watershed-page .watershed-card { overflow: hidden; }
-      .watershed-page .watershed-header { padding: 1.15rem 1.35rem; background: linear-gradient(135deg, #173c3a, #285d56); color: #fff; }
+      .watershed-page .watershed-header { padding: 1.15rem 1.35rem; background: linear-gradient(135deg, #06233a, #0d5275); color: #fff; border-bottom: 2px solid #39c7f3; }
       .watershed-page .watershed-header h1 { color: #fff; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
       .watershed-page .watershed-header p { margin: .3rem 0 0; color: #d4e8e3; font-size: .86rem; }
       .watershed-page .watershed-main { display: flex; height: min(760px, calc(100vh - 300px)); min-height: 520px; background: #e4f0f4; }
@@ -23,8 +23,8 @@
       .watershed-page .watershed-controls h2:first-child { margin-top: 0; }
       .watershed-page .watershed-controls label { display: block; margin: .55rem 0; color: #29433d; cursor: pointer; font-size: .84rem; }
       .watershed-page .watershed-controls input { margin-right: .35rem; accent-color: #2f7b70; }
-      .watershed-page .watershed-controls button { width: 100%; margin: .28rem 0; padding: .6rem .75rem; border: 1px solid #aabcb8; border-radius: 8px; background: #fff; color: #173c3a; cursor: pointer; font-weight: 700; }
-      .watershed-page .watershed-controls button:hover { background: #e7f1ed; border-color: #6f9b91; }
+      .watershed-page .watershed-controls button { width: 100%; margin: .28rem 0; padding: .6rem .75rem; border: 1px solid #8bb6c9; border-radius: 8px; background: #fff; color: #06233a; cursor: pointer; font-weight: 700; }
+      .watershed-page .watershed-controls button:hover { background: #e7f7fc; border-color: #39c7f3; }
       .watershed-page .watershed-key { margin: .38rem 0; color: #536660; font-size: .74rem; }
       .watershed-page .watershed-swatch { display: inline-block; width: 18px; height: 12px; margin-right: .35rem; border: 1px solid #677b72; vertical-align: middle; }
       .watershed-page .watershed-controls small { display: block; color: #536660; line-height: 1.5; }
@@ -38,8 +38,8 @@
         .watershed-page #watershedView { min-height: 330px; }
       }
       @media print {
-        .watershed-page .watershed-header { color: #173c3a; background: #fff; }
-        .watershed-page .watershed-header h1, .watershed-page .watershed-header p { color: #173c3a; }
+        .watershed-page .watershed-header { color: #06233a; background: #fff; }
+        .watershed-page .watershed-header h1, .watershed-page .watershed-header p { color: #06233a; }
         .watershed-page .watershed-main { height: 85vh; }
         .watershed-page .watershed-controls { width: 210px; }
         .watershed-page .watershed-controls button, .watershed-page #watershedStatus, .watershed-page .esri-ui { display: none !important; }
