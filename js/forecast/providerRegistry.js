@@ -1,6 +1,6 @@
 import { getNoaaNwsForecast } from './providers/noaaNwsProvider.js';
-import { getAifsForecast, getGfsForecast, getNbmForecast, getRrfsForecast } from './providers/gfsProvider.js';
-import { getEcmwfForecast } from './providers/ecmwfProvider.js';
+import { getAifsForecast, getGfsForecast, getNbmForecast, getRrfsForecast } from './providers/gfsProvider.js?v=20261225-snezweather-4';
+import { getEcmwfForecast } from './providers/ecmwfProvider.js?v=20261225-snezweather-4';
 
 export const FORECAST_SOURCES = {
   noaa: { id: 'noaa', label: 'National Weather Service (NOAA/NWS)', load: getNoaaNwsForecast },

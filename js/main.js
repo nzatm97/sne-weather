@@ -6,7 +6,7 @@ import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { fetchRadarFrames, formatRadarTimestamp } from './radar/frameFetcher.js';
 import { LeafletRadarLayerManager } from './radar/leafletRadarLayerManager.js';
 import { RadarController } from './radar/radarController.js';
-import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js';
+import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261225-snezweather-4';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 

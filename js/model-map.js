@@ -1,4 +1,4 @@
-import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js';
+import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-4';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
