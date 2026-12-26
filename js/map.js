@@ -17,8 +17,8 @@ export class WeatherMap {
 
     L.tileLayer(CONFIG.map.darkTiles, {
       attribution: CONFIG.map.attribution,
-      subdomains: 'abcd',
-      maxZoom: 19
+      maxZoom: 19,
+      className: 'sne-basemap-tiles'
     }).addTo(this.map);
 
     this.alertLayer = L.geoJSON([], {

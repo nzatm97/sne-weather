@@ -116,7 +116,7 @@ a:focus-visible {
 .top-banner {
   height: clamp(188px, 24vw, 280px);
   width: 100%;
-  background: #06233a url('assets/SNEZWEATHER-logo.png?v=20261225') center/contain no-repeat;
+  background: #032139 url('assets/SNEZWEATHER-logo.png?v=20261225') center/contain no-repeat;
   border-bottom: 1px solid rgba(57, 199, 243, 0.34);
 }
 
@@ -1110,6 +1110,11 @@ select,
   border-top: 1px solid var(--color-border);
 }
 
+/* Keep the no-key OpenStreetMap basemap visually consistent with the dark site theme. */
+.sne-basemap-tiles {
+  filter: brightness(0.62) saturate(0.72) hue-rotate(165deg);
+}
+
 @media (max-width: 1140px) {
   .site-layout {
     grid-template-columns: 1fr;
@@ -1142,7 +1147,7 @@ select,
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center top;
-    background-color: #06233a;
+    background-color: #032139;
   }
 
   .sidebar nav {

@@ -1,3 +1,5 @@
+import { CONFIG } from '../config.js';
+
 export class LeafletRadarLayerManager {
   constructor(map, options = {}) {
     this.map = map;
@@ -43,7 +45,9 @@ export class LeafletRadarLayerManager {
       opacity: 0,
       zIndex: 450,
       attribution: 'RainViewer',
-      maxNativeZoom: 7,
+      tileSize: 512,
+      zoomOffset: -1,
+      maxNativeZoom: CONFIG.map.radarMaxNativeZoom,
       updateWhenIdle: false,
       keepBuffer: 4
     });
