@@ -4,36 +4,46 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Model Lab · SnezWeather</title>
-    <meta name="description" content="Compare source-labeled deterministic forecast guidance for a selected location." />
+    <meta name="description" content="Explore official gridded guidance and compare weather models at a selected location." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261225-redesign-4" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTR9BMY=" crossorigin="" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Primary navigation">
-        <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
-          <span class="brand-logo" aria-hidden="true"></span>
-          <span class="brand-name">SnezWeather</span>
-        </a>
-        <div class="nav-group-label">Workspace</div>
-        <nav class="workspace-nav">
-          <a class="workspace-link" href="index.html"><span class="nav-icon">○</span>Forecast</a>
-          <a class="workspace-link" href="index.html#radar"><span class="nav-icon">◌</span>Radar &amp; satellite</a>
-          <a class="workspace-link is-active" href="model-lab.html" aria-current="page"><span class="nav-icon">⌁</span>Model Lab</a>
-          <a class="workspace-link" href="index.html#observations"><span class="nav-icon">◉</span>Observations</a>
-          <a class="workspace-link" href="watershed.html"><span class="nav-icon">⌁</span>Water &amp; terrain</a>
+        <div class="sidebar-head">
+          <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
+            <span class="brand-logo" aria-hidden="true"></span>
+            <span class="brand-name">SnezWeather</span>
+          </a>
+          <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation">
+            <span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span>
+          </button>
+        </div>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
+          <a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link is-active" href="model-lab.html" aria-current="page"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
+          <a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
         </nav>
         <div class="sidebar-rule"></div>
         <div class="nav-group-label">Selected location</div>
         <div id="modelSidebarLocation" class="sidebar-location-label">Hartford, CT</div>
         <div class="sidebar-footer">
-          <a href="about.html">About &amp; methodology</a>
+          <a href="about.html">About SnezWeather</a>
           <a href="contact.html">Contact</a>
           <a href="social.html">Social media</a>
         </div>
       </aside>
+
+      <header class="mobile-header">
+        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a>
+        <span class="mobile-header-page">Model Lab</span>
+      </header>
 
       <div class="app-main">
         <header class="app-topbar">
@@ -44,67 +54,85 @@
             <ul id="modelSearchResults" class="search-results" aria-label="Location suggestions"></ul>
           </div>
           <a class="btn btn-ghost topbar-location" href="index.html">Back to forecast</a>
-          <div class="topbar-meta">°F <span aria-hidden="true">·</span> deterministic guidance</div>
+          <div class="topbar-meta">°F <span aria-hidden="true">·</span> weather models</div>
         </header>
 
-        <div class="app-content model-lab-content">
+        <main class="app-content model-lab-content">
           <div class="status-row">
-            <p id="modelStatus" class="status">Ready to compare forecast sources.</p>
-            <span class="data-note">No synthetic values</span>
+            <p id="modelStatus" class="status">Loading model tools…</p>
           </div>
 
-          <section class="page-heading">
+          <section class="page-heading page-heading--compact">
             <div>
-              <p class="eyebrow">Scientific workspace</p>
+              <p class="eyebrow">Weather, understood.</p>
               <h1>Model Lab</h1>
-              <p class="page-lede">Compare the temperature guidance actually returned by each selected provider for <strong id="modelLocationName">Hartford, CT</strong>.</p>
+              <p class="page-lede">Explore the forecast map or compare guidance at <strong id="modelLocationName">Hartford, CT</strong>.</p>
             </div>
           </section>
 
-          <section class="model-controls card" aria-labelledby="modelControlsTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">Choose sources</p><h2 id="modelControlsTitle">Forecast inputs</h2></div>
-              <button id="loadModelsBtn" class="btn btn-secondary" type="button">Load comparison</button>
-            </div>
-            <div class="model-checks">
-              <label class="model-check"><input id="model-noaa" type="checkbox" value="noaa" checked /><span><strong>NOAA / NWS</strong><small>Official U.S. point forecast</small></span></label>
-              <label class="model-check"><input id="model-gfs" type="checkbox" value="gfs" checked /><span><strong>GFS / RRFS</strong><small>Open-Meteo North America endpoint</small></span></label>
-              <label class="model-check"><input id="model-ecmwf" type="checkbox" value="ecmwf" checked /><span><strong>ECMWF IFS</strong><small>Open-Meteo ECMWF endpoint</small></span></label>
-            </div>
-            <p class="muted model-integrity-note">These lines are deterministic forecasts from different sources. Their spread is model disagreement, not a calibrated probability or confidence interval.</p>
+          <section class="model-modebar" aria-label="Model Lab view">
+            <button class="model-mode is-active" type="button" data-mode="map" aria-pressed="true">Map</button>
+            <button class="model-mode" type="button" data-mode="compare" aria-pressed="false">Compare</button>
           </section>
 
-          <section id="modelMetadata" class="model-metadata-grid" aria-label="Model source details"></section>
-
-          <section class="card model-chart-card" aria-labelledby="modelChartTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">Five-day comparison</p><h2 id="modelChartTitle">Temperature guidance</h2></div>
-              <span class="muted">High and low values · °F</span>
+          <section id="spatialViewPanel" class="model-viewer" aria-labelledby="spatialViewerTitle">
+            <div class="model-toolbar">
+              <div class="model-toolbar__title"><p class="eyebrow">Official gridded guidance</p><h2 id="spatialViewerTitle">NWS / NDFD temperature</h2></div>
+              <div class="model-toolbar__controls">
+                <label>Model<select id="spatialModel"><option value="ndfd">NWS / NDFD</option></select></label>
+                <label>Product<select id="spatialProduct"><option value="temperature">2 m temperature</option></select></label>
+                <label>Region<select id="spatialRegion"><option value="northeast">Northeast U.S.</option><option value="southern-new-england">Southern New England</option></select></label>
+              </div>
             </div>
-            <div class="model-chart-wrap"><canvas id="modelComparisonChart" aria-label="Forecast model temperature comparison chart"></canvas></div>
-            <div id="modelComparisonTable" class="model-comparison-table-wrap"></div>
+            <div class="model-map-stage">
+              <div id="modelMap" class="model-map" role="application" aria-label="NWS National Digital Forecast Database temperature map"></div>
+              <div class="map-readout"><strong id="spatialTime">Forecast hour +3</strong><span id="spatialMapStatus">Loading NWS / NDFD temperature guidance…</span></div>
+              <div class="map-legend" aria-label="Temperature legend"><span>°F</span><div class="map-legend__bar"></div><div class="map-legend__labels"><span>-10</span><span>20</span><span>50</span><span>80</span></div></div>
+            </div>
+            <div class="model-timeline">
+              <div class="timeline-actions"><button id="spatialPrev" class="btn btn-ghost" type="button" aria-label="Previous forecast frame">Prev</button><button id="spatialPlay" class="btn btn-secondary" type="button">Play</button><button id="spatialNext" class="btn btn-ghost" type="button" aria-label="Next forecast frame">Next</button></div>
+              <input id="spatialHour" type="range" min="0" max="24" step="3" value="3" aria-label="Forecast hour" />
+              <div class="timeline-scale" aria-hidden="true"><span>Now</span><span>+6h</span><span>+12h</span><span>+18h</span><span>+24h</span></div>
+              <label class="opacity-control">Layer opacity <input id="spatialOpacity" type="range" min="0.35" max="1" step="0.05" value="0.82" /></label>
+            </div>
+            <p class="source-caption">Source: National Weather Service National Digital Forecast Database. This is official gridded forecast guidance, not an individual GFS, IFS, or AI model run.</p>
           </section>
 
-          <section id="modelErrors" class="card model-errors" hidden aria-live="polite"></section>
-
-          <section class="card methodology-callout">
-            <p class="eyebrow">How to read this</p>
-            <h2>Agreement is useful; it is not certainty.</h2>
-            <p>When lines cluster, the selected sources are giving similar deterministic guidance. When they separate, timing or pattern uncertainty is higher and the disagreement deserves attention. Official NWS alerts remain separate from this comparison.</p>
-            <a href="about.html">Read the source and limitation notes →</a>
+          <section id="comparePanel" class="model-compare-panel" aria-labelledby="compareTitle" hidden>
+            <div class="compare-toolbar">
+              <div><p class="eyebrow">Point forecast comparison</p><h2 id="compareTitle">Compare selected models</h2></div>
+              <div class="compare-controls"><label>Variable<select id="modelVariable"><option value="temperature">Temperature</option><option value="apparentTemp">Feels like</option><option value="dewPoint">Dew point</option><option value="humidity">Relative humidity</option><option value="windSpeedMph">Wind speed</option><option value="windGustMph">Wind gusts</option><option value="pressureMsl">Mean sea-level pressure</option><option value="precipAmountIn">Hourly precipitation</option><option value="snowAmountIn">Snowfall</option></select></label><button id="loadModelsBtn" class="btn btn-secondary" type="button">Update comparison</button></div>
+            </div>
+            <div class="model-checks" id="modelChecks">
+              <label class="model-check"><input id="model-noaa" type="checkbox" value="noaa" checked /><span><strong>NOAA / NWS</strong><small>Official point forecast</small></span></label>
+              <label class="model-check"><input id="model-gfs" type="checkbox" value="gfs" checked /><span><strong>GFS</strong><small>Global physics model</small></span></label>
+              <label class="model-check"><input id="model-rrfs" type="checkbox" value="rrfs" /><span><strong>RRFS</strong><small>Regional high-resolution model</small></span></label>
+              <label class="model-check"><input id="model-ecmwf" type="checkbox" value="ecmwf" checked /><span><strong>ECMWF IFS</strong><small>Global physics model</small></span></label>
+              <label class="model-check"><input id="model-aifs" type="checkbox" value="aifs" /><span><strong>ECMWF AIFS</strong><small>AI weather model</small></span></label>
+              <label class="model-check"><input id="model-nbm" type="checkbox" value="nbm" /><span><strong>NBM</strong><small>Blended guidance</small></span></label>
+            </div>
+            <p class="source-caption">Lines are compared at the same location and local valid times. Deterministic spread is model disagreement, not a calibrated probability.</p>
+            <section id="modelMetadata" class="model-metadata-grid" aria-label="Model details"></section>
+            <section class="model-chart-card" aria-labelledby="modelChartTitle"><div class="section-head"><div><p class="eyebrow">Selected variable</p><h3 id="modelChartTitle">Temperature forecast</h3></div><span id="modelChartUnits" class="muted">°F</span></div><div class="model-chart-wrap"><canvas id="modelComparisonChart" aria-label="Forecast model comparison chart"></canvas></div><div id="modelComparisonTable" class="model-comparison-table-wrap"></div></section>
+            <section id="modelErrors" class="model-errors" hidden aria-live="polite"></section>
+            <details class="methodology-callout"><summary>Understanding model differences</summary><p>Models start from different analyses and use different physics, grids, and update schedules. Short-range models may stop earlier than global models. Missing values are shown as unavailable rather than silently filled by another model.</p><a href="about.html#methodology">Read the source notes</a></details>
           </section>
-        </div>
+
+          <section class="model-catalog" aria-labelledby="catalogTitle"><div class="section-head"><div><p class="eyebrow">Current availability</p><h2 id="catalogTitle">Model catalog</h2></div><span class="muted">Supported options are selectable in Compare</span></div><div id="modelCatalogGrid" class="model-catalog-grid"></div></section>
+        </main>
       </div>
     </div>
 
     <nav class="mobile-nav" aria-label="Mobile navigation">
-      <a href="index.html"><span>○</span>Forecast</a>
-      <a href="index.html#radar"><span>◌</span>Radar</a>
-      <a class="is-active" href="model-lab.html"><span>⌁</span>Models</a>
-      <a href="watershed.html"><span>⌁</span>Explore</a>
+      <a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a>
+      <a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a>
+      <a class="is-active" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a>
+      <a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a>
     </nav>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyXNV1lvTlZBo=" crossorigin=""></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script type="module" src="js/model-lab.js?v=20261225-redesign-3"></script>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script>
+    <script type="module" src="js/model-lab.js?v=20261225-snezweather-3"></script>
   </body>
 </html>

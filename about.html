@@ -1,51 +1,39 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>About SnezWeather</title>
+    <meta name="description" content="Learn about SnezWeather, its creator, and the sources behind the forecast tools." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <title>Southern New England Weather</title>
-    <link rel="stylesheet" href="styles.css?v=20261225-logo" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
   </head>
   <body>
-    <div class="site-layout">
-      <aside class="sidebar">
-        <div class="top-banner" role="img" aria-label="SNEZ Weather banner"></div>
-        <nav>
-          <a class="nav-link" href="index.html">Home</a>
-          <a class="nav-link active" href="about.html">About Us</a>
-          <a class="nav-link" href="contact.html">Contact</a>
-          <a class="nav-link" href="social.html">Social Media</a>
-          <a class="nav-link" href="watershed.html">Watershed Explorer</a>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-head"><a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home"><span class="brand-logo" aria-hidden="true"></span><span class="brand-name">SnezWeather</span></a><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span></button></div>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a><a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a><a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a><a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a><a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
         </nav>
+        <div class="sidebar-footer"><a class="is-current-secondary" href="about.html" aria-current="page">About SnezWeather</a><a href="contact.html">Contact</a><a href="social.html">Social media</a></div>
       </aside>
-      <div class="content-wrap">
-        <section class="card simple-page">
-          <h1>About Me</h1>
-          <div class="about-layout">
-            <img src="assets/SNEZaboutme.jpg" alt="Nick Z" class="about-photo" />
-            <div class="about-copy">
-              <p>
-                I’m a Master’s student at the University of Illinois Urbana-Champaign studying atmospheric science, with a growing focus on writing clean, well-structured code. I created this site as a way to deliberately improve my technical skills, not just to make things work, but to follow strong programming practices that hold up in research, operations, and across various industries.
-              </p>
-              <p>
-                My academic interests center on weather and atmospheric dynamics, along with building practical computational tools that make complex systems easier to analyze and understand. I’m especially drawn to turning messy or high-dimensional data into something structured, readable, and usable, whether for forecasting, research, or broader applications across the private sector.
-              </p>
-              <p>
-                I tend to approach problems analytically and reflectively. I value rigor, intellectual honesty, and science-grounded thinking. At the same time, I’m curious about how emerging tools (particularly AI) are reshaping scientific workflows and knowledge work more broadly. I’m interested not only in how these technologies improve efficiency, but also in what they reveal about cognition, reasoning, and decision-making.
-              </p>
-              <p>
-                Beyond technical growth, this site is a space to integrate my interests in science, technology, and deeper questions about meaning, identity, and the human condition. My goal is to build both competence and clarity. I am trying my best to use structured thinking, careful development, and ongoing iteration to narrow the gap between curiosity and understanding - I hope you will join me on that journey!
-              </p>
-              <p>
-                Nick <span style="color:#2fa8ff;font-weight:700;">Z</span>
-              </p>
-            </div>
+      <header class="mobile-header"><a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a><span class="mobile-header-page">About</span></header>
+      <div class="app-main">
+        <header class="app-topbar"><div class="topbar-meta">Weather, understood.</div></header>
+        <main class="app-content info-page">
+          <div class="status-row"><p class="status">The story behind the tools</p></div>
+          <section class="info-hero"><p class="eyebrow">SnezWeather</p><h1>Weather, understood.</h1><p class="info-lede">SnezWeather is an independent weather and environmental platform rooted in Southern New England.</p></section>
+          <div class="info-grid">
+            <section class="info-section"><h2>About SnezWeather</h2><p>Built around a curiosity for the atmosphere and the natural world, SnezWeather brings together local forecasts, interactive weather models, observations, and geographic exploration.</p><p>The goal is to make complex scientific information easier to understand without sacrificing the science behind it. Whether you are checking tomorrow’s weather, exploring an approaching storm, comparing traditional and AI-based forecasts, or discovering the watershed you live in, SnezWeather offers a place to look a little deeper.</p><p class="info-signoff">Understand the weather. Explore the science. Discover your environment.</p></section>
+            <section class="info-section" id="methodology"><h2>Forecast sources</h2><p>Forecast tools identify their source in the interface. NOAA/NWS alerts remain the authoritative source for active warnings. Model comparisons keep each provider’s valid times and missing values visible rather than silently filling gaps.</p><p>The Model Lab currently connects to the NWS point forecast and Open-Meteo model endpoints for GFS, RRFS, ECMWF IFS, ECMWF AIFS, and NBM where the provider returns data. The spatial map is an official NDFD temperature layer, not a raw numerical model map.</p><a href="docs/forecast-sources.md">Read the source notes</a></section>
           </div>
-        </section>
+          <section class="info-section creator-section"><div><p class="eyebrow">The person behind the project</p><h2>About the creator</h2><div class="about-copy"><p>I’m a Master’s student at the University of Illinois Urbana-Champaign studying atmospheric science, with a growing focus on writing clean, well-structured code. I created this site as a way to deliberately improve my technical skills, not just to make things work, but to follow strong programming practices that hold up in research, operations, and across various industries.</p><p>My academic interests center on weather and atmospheric dynamics, along with building practical computational tools that make complex systems easier to analyze and understand. I’m especially drawn to turning messy or high-dimensional data into something structured, readable, and usable, whether for forecasting, research, or broader applications across the private sector.</p><p>I tend to approach problems analytically and reflectively. I value rigor, intellectual honesty, and science-grounded thinking. At the same time, I’m curious about how emerging tools, particularly AI, are reshaping scientific workflows and knowledge work more broadly.</p><p>Beyond technical growth, this site is a space to integrate my interests in science, technology, and deeper questions about meaning, identity, and the human condition. My goal is to build both competence and clarity.</p><p>Nick <span class="signature-z">Z</span></p></div></div><img src="assets/SNEZaboutme.jpg" alt="Nick Z" class="about-photo" /></section>
+        </main>
       </div>
     </div>
+    <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script>
   </body>
 </html>

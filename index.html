@@ -9,23 +9,27 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <link rel="stylesheet" href="styles.css?v=20261225-redesign-4" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Primary navigation">
-        <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
-          <span class="brand-logo" aria-hidden="true"></span>
-          <span class="brand-name">SnezWeather</span>
-        </a>
+        <div class="sidebar-head">
+          <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
+            <span class="brand-logo" aria-hidden="true"></span>
+            <span class="brand-name">SnezWeather</span>
+          </a>
+          <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation">
+            <span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span>
+          </button>
+        </div>
 
-        <div class="nav-group-label">Workspace</div>
-        <nav class="workspace-nav">
-          <a class="workspace-link is-active" href="index.html" aria-current="page"><span class="nav-icon">○</span>Forecast</a>
-          <a class="workspace-link" href="index.html#radar"><span class="nav-icon">◌</span>Radar &amp; satellite</a>
-          <a class="workspace-link" href="model-lab.html"><span class="nav-icon">⌁</span>Model Lab</a>
-          <a class="workspace-link" href="index.html#observations"><span class="nav-icon">◉</span>Observations</a>
-          <a class="workspace-link" href="watershed.html"><span class="nav-icon">⌁</span>Water &amp; terrain</a>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link is-active" href="index.html" aria-current="page"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
+          <a class="workspace-link" href="#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
+          <a class="workspace-link" href="#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
+          <a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
         </nav>
 
         <div class="sidebar-rule"></div>
@@ -33,11 +37,16 @@
         <div id="sidebarRecents" class="sidebar-recents"></div>
 
         <div class="sidebar-footer">
-          <a href="about.html">About &amp; methodology</a>
+          <a href="about.html">About SnezWeather</a>
           <a href="contact.html">Contact</a>
           <a href="social.html">Social media</a>
         </div>
       </aside>
+
+      <header class="mobile-header">
+        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a>
+        <span class="mobile-header-page">Forecast</span>
+      </header>
 
       <div class="app-main">
         <header class="app-topbar">
@@ -75,7 +84,7 @@
                 <div class="current-card-main">
                   <div id="currentIconLarge" class="current-icon" aria-hidden="true">--</div>
                   <div>
-                    <p id="currentConditionsTitle" class="eyebrow">Current conditions · observed/model estimate</p>
+                  <p id="currentConditionsTitle" class="eyebrow">Current weather</p>
                     <div id="tempNow" class="current-temperature">--</div>
                     <div id="summaryNow" class="current-summary">--</div>
                     <p id="currentUpdated" class="muted current-updated">Open-Meteo current conditions · updating…</p>
@@ -99,7 +108,7 @@
                 <div class="section-head section-head--workspace">
                   <div>
                     <p class="eyebrow">Radar &amp; alerts</p>
-                    <h2 id="radarTitle">Live precipitation context</h2>
+                    <h2 id="radarTitle">Live Radar</h2>
                   </div>
                   <div class="layer-controls">
                     <label><input id="layerRadar" type="checkbox" checked /> Radar</label>
@@ -138,7 +147,7 @@
               </section>
 
               <section id="observations" class="card observations-card" aria-labelledby="observationsTitle">
-                <div class="section-head"><div><p class="eyebrow">Recent and near-term signal</p><h2 id="observationsTitle">Observations &amp; hourly context</h2></div><select id="meteogramRange" aria-label="Meteogram range"><option value="24">24 hours</option><option value="48" selected>48 hours</option><option value="72">72 hours</option></select></div>
+                <div class="section-head"><div><p class="eyebrow">Recent signal</p><h2 id="observationsTitle">Weather Trends</h2></div><select id="meteogramRange" aria-label="Meteogram range"><option value="24">24 hours</option><option value="48" selected>48 hours</option><option value="72">72 hours</option></select></div>
                 <div class="meteogram-wrap"><canvas id="meteogram"></canvas></div>
               </section>
             </section>
@@ -146,7 +155,7 @@
             <aside class="forecast-rail">
               <section class="card rail-card">
                 <details class="alerts-details" open>
-                  <summary><span>Official NWS alerts</span><small>Authoritative warnings</small></summary>
+                  <summary><span>Weather Alerts</span><small>National Weather Service</small></summary>
                   <ul id="alertsList" class="alerts-list"></ul>
                 </details>
               </section>
@@ -161,9 +170,9 @@
                 <div id="recentSearches" class="pill-row"></div>
               </section>
               <section class="card rail-card rail-methodology">
-                <p class="eyebrow">Data provenance</p>
-                <p>Forecasts are labeled by source. NWS alerts remain authoritative; model spread is shown as disagreement, not probability.</p>
-                <a href="about.html">Read methodology →</a>
+                <p class="eyebrow">Forecast Sources</p>
+                <p>Sources are labeled throughout the app. Model spread shows disagreement, not probability.</p>
+                <a href="about.html#methodology">Read the source notes</a>
               </section>
             </aside>
           </main>
@@ -172,10 +181,10 @@
     </div>
 
     <nav class="mobile-nav" aria-label="Mobile navigation">
-      <a class="is-active" href="index.html"><span>○</span>Forecast</a>
-      <a href="index.html#radar"><span>◌</span>Radar</a>
-      <a href="model-lab.html"><span>⌁</span>Models</a>
-      <a href="watershed.html"><span>⌁</span>Explore</a>
+      <a class="is-active" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a>
+      <a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a>
+      <a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a>
+      <a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a>
     </nav>
 
     <dialog id="dayDetailModal" class="day-detail-modal">
@@ -190,6 +199,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyXNV1lvTlZBo=" crossorigin=""></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script type="module" src="js/main.js?v=20261225-redesign-3"></script>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script>
+    <script type="module" src="js/main.js?v=20261225-snezweather-3"></script>
   </body>
 </html>

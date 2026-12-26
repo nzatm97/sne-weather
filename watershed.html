@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261225-redesign-4" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
     <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css" />
     <script src="https://js.arcgis.com/4.32/"></script>
     <style>
@@ -49,42 +49,50 @@
   <body class="watershed-page">
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Primary navigation">
-        <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
-          <span class="brand-logo" aria-hidden="true"></span>
-          <span class="brand-name">SnezWeather</span>
-        </a>
-        <div class="nav-group-label">Workspace</div>
-        <nav class="workspace-nav">
-          <a class="workspace-link" href="index.html"><span class="nav-icon">○</span>Forecast</a>
-          <a class="workspace-link" href="index.html#radar"><span class="nav-icon">◌</span>Radar &amp; satellite</a>
-          <a class="workspace-link" href="model-lab.html"><span class="nav-icon">⌁</span>Model Lab</a>
-          <a class="workspace-link" href="index.html#observations"><span class="nav-icon">◉</span>Observations</a>
-          <a class="workspace-link is-active" href="watershed.html" aria-current="page"><span class="nav-icon">⌁</span>Water &amp; terrain</a>
+        <div class="sidebar-head">
+          <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
+            <span class="brand-logo" aria-hidden="true"></span>
+            <span class="brand-name">SnezWeather</span>
+          </a>
+          <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation">
+            <span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span>
+          </button>
+        </div>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
+          <a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
+          <a class="workspace-link is-active" href="watershed.html" aria-current="page"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
         </nav>
         <div class="sidebar-rule"></div>
         <div class="sidebar-footer">
-          <a href="about.html">About &amp; methodology</a>
+          <a href="about.html">About SnezWeather</a>
           <a href="contact.html">Contact</a>
           <a href="social.html">Social media</a>
         </div>
       </aside>
+      <header class="mobile-header">
+        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a>
+        <span class="mobile-header-page">Water &amp; Terrain</span>
+      </header>
       <div class="app-main">
         <div class="app-content content-wrap">
         <section class="card watershed-card">
           <header class="watershed-header">
             <h1>Connecticut Watershed Explorer</h1>
-            <p>Major and subregional drainage basins · CT DEEP / USGS GIS</p>
+            <p>Explore drainage basins, rivers, and the place you call home.</p>
           </header>
           <main class="watershed-main">
             <aside class="watershed-controls">
-              <h2>Watershed detail</h2>
+              <h2>Explore the watershed</h2>
               <label><input type="radio" name="mode" value="major" checked /> Major basins</label>
               <label><input type="radio" name="mode" value="sub" /> Subregional basins</label>
-              <h2>Map layers</h2>
+              <h2>Boundaries</h2>
               <label><input type="checkbox" id="town" checked /> CT municipality boundaries</label>
               <label><input type="checkbox" id="townlabels" /> Municipality names</label>
               <div class="watershed-key"><span style="display:inline-block;width:23px;border-top:1px solid #5f4333;margin-right:8px;vertical-align:middle"></span><span style="color:#684333;letter-spacing:.5px">TOWN BOUNDARIES / NAMES</span></div>
-              <h2>River network</h2>
+              <h2>Rivers</h2>
               <label><input type="radio" name="riverMode" value="major" checked /> Major rivers</label>
               <label><input type="radio" name="riverMode" value="all" /> All rivers &amp; streams</label>
               <label><input type="radio" name="riverMode" value="none" /> No rivers</label>
@@ -93,7 +101,7 @@
               <div class="watershed-key"><span style="display:inline-block;width:23px;border-top:1px solid #7daac2;margin-right:8px;vertical-align:middle"></span>Smaller waterways (All mode)</div>
               <label><input type="checkbox" id="basinlabels" checked /> Watershed names</label>
               <label><input type="checkbox" id="context" checked /> Neighboring states</label>
-              <h2>Major basin colors</h2>
+              <h2>Basin colors</h2>
               <div id="legend"></div>
               <h2>Map tools</h2>
               <button id="home" type="button">Reset statewide view</button>
@@ -110,11 +118,12 @@
     </div>
     </div>
     <nav class="mobile-nav" aria-label="Mobile navigation">
-      <a href="index.html"><span>○</span>Forecast</a>
-      <a href="index.html#radar"><span>◌</span>Radar</a>
-      <a href="model-lab.html"><span>⌁</span>Models</a>
-      <a class="is-active" href="watershed.html"><span>⌁</span>Explore</a>
+      <a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a>
+      <a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a>
+      <a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a>
+      <a class="is-active" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a>
     </nav>
-    <script src="js/watershed.js?v=20261225-redesign-4"></script>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script>
+    <script src="js/watershed.js?v=20261225-snezweather-3"></script>
   </body>
 </html>

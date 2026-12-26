@@ -1,85 +1,8 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <title>Southern New England Weather</title>
-    <link rel="stylesheet" href="styles.css?v=20261225-logo" />
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Social media · SnezWeather</title><meta name="description" content="Follow SnezWeather on social media." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" /><link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
   </head>
-  <body>
-    <div class="site-layout">
-      <aside class="sidebar">
-        <div class="top-banner" role="img" aria-label="SNEZ Weather banner"></div>
-        <nav>
-          <a class="nav-link" href="index.html">Home</a>
-          <a class="nav-link" href="about.html">About Us</a>
-          <a class="nav-link" href="contact.html">Contact</a>
-          <a class="nav-link active" href="social.html">Social Media</a>
-          <a class="nav-link" href="watershed.html">Watershed Explorer</a>
-        </nav>
-      </aside>
-      <div class="content-wrap">
-        <section class="card simple-page">
-          <h1>Social Media</h1>
-          <p>Latest posts from X</p>
-          <div class="social-embed">
-            <a id="xProfileButton" class="btn btn-secondary" href="https://x.com/zaleweather" target="_blank" rel="noopener noreferrer">
-              View @zaleweather on X
-            </a>
-            <div class="x-timeline-wrap" id="xTimelineWrap">
-              <a
-                id="xTimelineLink"
-                class="twitter-timeline x-timeline-seed"
-                data-theme="dark"
-                data-height="700"
-                data-chrome="noheader nofooter"
-                data-dnt="true"
-                href="https://twitter.com/zaleweather?ref_src=twsrc%5Etfw"
-              >
-                Timeline feed
-              </a>
-            </div>
-            <p id="xEmbedError" class="muted x-embed-error" hidden>
-              Timeline could not be loaded in this browser. Use the button above to view posts on X.
-            </p>
-          </div>
-          <p class="muted">If the timeline is empty, the account may be private or have no recent public posts.</p>
-        </section>
-      </div>
-    </div>
-
-    <script>
-      // Update this one value to point the page at your X account.
-      const X_HANDLE = 'SNEZweather';
-
-      const profileButton = document.getElementById('xProfileButton');
-      const timelineLink = document.getElementById('xTimelineLink');
-      const profileUrl = `https://x.com/${X_HANDLE}`;
-      const timelineUrl = `https://twitter.com/${X_HANDLE}?ref_src=twsrc%5Etfw`;
-
-      if (profileButton) {
-        profileButton.href = profileUrl;
-        profileButton.textContent = `View @${X_HANDLE} on X`;
-      }
-
-      if (timelineLink) {
-        timelineLink.href = timelineUrl;
-        timelineLink.textContent = `Posts by @${X_HANDLE}`;
-      }
-
-      const embedError = document.getElementById('xEmbedError');
-      const timelineWrap = document.getElementById('xTimelineWrap');
-
-      window.setTimeout(() => {
-        const loaded = timelineWrap?.querySelector('iframe.twitter-timeline');
-        if (!loaded && embedError) {
-          embedError.hidden = false;
-        }
-      }, 3500);
-    </script>
-    <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
-  </body>
+  <body><div class="app-shell"><aside class="app-sidebar" aria-label="Primary navigation"><div class="sidebar-head"><a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home"><span class="brand-logo" aria-hidden="true"></span><span class="brand-name">SnezWeather</span></a><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span></button></div><nav class="workspace-nav" aria-label="Primary"><a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a><a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a><a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a><a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a><a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a></nav><div class="sidebar-footer"><a href="about.html">About SnezWeather</a><a href="contact.html">Contact</a><a class="is-current-secondary" href="social.html" aria-current="page">Social media</a></div></aside><header class="mobile-header"><a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a><span class="mobile-header-page">Social media</span></header><div class="app-main"><header class="app-topbar"><div class="topbar-meta">Weather, understood.</div></header><main class="app-content info-page"><div class="status-row"><p class="status">Follow the forecast conversation</p></div><section class="info-hero"><p class="eyebrow">Social media</p><h1>See what’s happening outside the dashboard.</h1><p class="info-lede">Follow <strong>@SNEZweather</strong> on X for updates, weather notes, and project progress.</p></section><section class="social-card"><a id="xProfileButton" class="btn btn-secondary" href="https://x.com/SNEZweather" target="_blank" rel="noopener noreferrer">View @SNEZweather on X</a><div class="x-timeline-wrap" id="xTimelineWrap"><a id="xTimelineLink" class="twitter-timeline x-timeline-seed" data-theme="dark" data-height="700" data-chrome="noheader nofooter" data-dnt="true" href="https://twitter.com/SNEZweather?ref_src=twsrc%5Etfw">Posts by @SNEZweather</a></div><p id="xEmbedError" class="muted x-embed-error" hidden>Timeline could not be loaded here. Use the button above to view posts on X.</p></section></main></div></div><nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav><script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script><script>const timelineWrap=document.getElementById('xTimelineWrap');window.setTimeout(()=>{if(!timelineWrap?.querySelector('iframe.twitter-timeline'))document.getElementById('xEmbedError')?.removeAttribute('hidden');},3500);</script><script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script></body>
 </html>

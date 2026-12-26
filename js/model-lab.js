@@ -1,34 +1,24 @@
 import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { getForecastSource } from './forecast/providerRegistry.js';
-import { getEtDateKey, formatWeekdayFromDateKey } from './time/easternTime.js';
+import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js';
+import { createNdfdViewer } from './model-map.js';
+import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
-
-const MODEL_METADATA = {
-  noaa: {
-    title: 'NOAA / NWS',
-    kind: 'Official point forecast',
-    coverage: 'United States point forecast',
-    cadence: 'NWS forecast periods',
-    note: 'Official public forecast guidance from the National Weather Service. This is not treated as a raw numerical model line.'
-  },
-  gfs: {
-    title: 'GFS / RRFS',
-    kind: 'Provider-normalized numerical guidance',
-    coverage: 'Open-Meteo North America endpoint',
-    cadence: 'Hourly values returned by provider',
-    note: 'Open-Meteo exposes a North America endpoint built around global GFS and higher-resolution regional guidance where available. This interface normalizes returned values into a common format.'
-  },
-  ecmwf: {
-    title: 'ECMWF IFS',
-    kind: 'Provider-normalized numerical guidance',
-    coverage: 'Open-Meteo ECMWF endpoint',
-    cadence: 'Hourly values returned by provider',
-    note: 'ECMWF deterministic guidance is fetched from Open-Meteo and normalized into the same daily structure. The display does not imply that every field has native hourly resolution.'
-  }
+const VARIABLES = {
+  temperature: { label: 'Temperature', unit: '°F', accessor: (item) => item.temp, decimals: 0 },
+  apparentTemp: { label: 'Feels like', unit: '°F', accessor: (item) => item.apparentTemp, decimals: 0 },
+  dewPoint: { label: 'Dew point', unit: '°F', accessor: (item) => item.dewPoint, decimals: 0 },
+  humidity: { label: 'Relative humidity', unit: '%', accessor: (item) => item.humidity, decimals: 0 },
+  windSpeedMph: { label: 'Wind speed', unit: 'mph', accessor: (item) => item.windSpeedMph, decimals: 0 },
+  windGustMph: { label: 'Wind gusts', unit: 'mph', accessor: (item) => item.windGustMph, decimals: 0 },
+  pressureMsl: { label: 'Mean sea-level pressure', unit: 'hPa', accessor: (item) => item.pressureMsl, decimals: 0 },
+  precipAmountIn: { label: 'Hourly precipitation', unit: 'in', accessor: (item) => item.precipAmountIn, decimals: 2 },
+  snowAmountIn: { label: 'Snowfall', unit: 'in', accessor: (item) => item.snowAmountIn, decimals: 2 }
 };
 
+const COLORS = { noaa: '#f2f5f7', gfs: '#5398c6', rrfs: '#64988a', ecmwf: '#a98cdb', aifs: '#e3b878', nbm: '#e58e62' };
 const elements = {
   status: document.getElementById('modelStatus'),
   locationName: document.getElementById('modelLocationName'),
@@ -36,15 +26,32 @@ const elements = {
   searchInput: document.getElementById('modelLocationSearch'),
   searchResults: document.getElementById('modelSearchResults'),
   loadButton: document.getElementById('loadModelsBtn'),
+  modelVariable: document.getElementById('modelVariable'),
+  chartTitle: document.getElementById('modelChartTitle'),
+  chartUnits: document.getElementById('modelChartUnits'),
   metadata: document.getElementById('modelMetadata'),
+  catalog: document.getElementById('modelCatalogGrid'),
   chart: document.getElementById('modelComparisonChart'),
   table: document.getElementById('modelComparisonTable'),
-  errors: document.getElementById('modelErrors')
+  errors: document.getElementById('modelErrors'),
+  spatialPanel: document.getElementById('spatialViewPanel'),
+  comparePanel: document.getElementById('comparePanel'),
+  map: document.getElementById('modelMap'),
+  spatialStatus: document.getElementById('spatialMapStatus'),
+  spatialTime: document.getElementById('spatialTime'),
+  spatialHour: document.getElementById('spatialHour'),
+  spatialRegion: document.getElementById('spatialRegion'),
+  spatialOpacity: document.getElementById('spatialOpacity'),
+  spatialPlay: document.getElementById('spatialPlay'),
+  spatialPrev: document.getElementById('spatialPrev'),
+  spatialNext: document.getElementById('spatialNext')
 };
 
 let activeLocation = loadActiveLocation();
 let chart = null;
 let loadToken = 0;
+let viewer = null;
+let stopSpatialPlayback = null;
 
 function loadActiveLocation() {
   try {
@@ -53,18 +60,13 @@ function loadActiveLocation() {
       return { name: saved.name, lat: Number(saved.lat), lon: Number(saved.lon) };
     }
   } catch {
-    // Fall back to the configured default if a browser preference is malformed.
+    // Use the safe configured location when storage is malformed.
   }
   return { ...CONFIG.defaultLocation };
 }
 
 function escapeHtml(value = '') {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
 function setStatus(message, isError = false) {
@@ -77,18 +79,34 @@ function setLocation(place) {
   localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(activeLocation));
   saveRecentSearch(activeLocation);
   elements.locationName.textContent = activeLocation.name;
-  elements.sidebarLocation.textContent = activeLocation.name.split(',').slice(0, 2).join(',');
+  elements.sidebarLocation.textContent = activeLocation.name;
+  viewer?.setLocation(activeLocation);
 }
 
 function selectedModelIds() {
-  return [...document.querySelectorAll('.model-check input:checked')].map((input) => input.value);
+  return [...document.querySelectorAll('#modelChecks input:checked')].map((input) => input.value);
+}
+
+function renderCatalog() {
+  elements.catalog.innerHTML = MODEL_CATALOG.map((model) => `<article class="catalog-item catalog-item--${model.status}"><div class="catalog-item__top"><span class="model-swatch model-swatch--${escapeHtml(model.id)}"></span><span class="catalog-status">${model.status === 'supported' ? 'Available' : 'Planned'}</span></div><h3>${escapeHtml(model.label)}</h3><p>${escapeHtml(model.kind)}</p><small>${escapeHtml(model.provider)} · ${escapeHtml(model.coverage)}</small></article>`).join('');
 }
 
 function renderMetadata(ids) {
   elements.metadata.innerHTML = ids.map((id) => {
-    const item = MODEL_METADATA[id];
-    return `<article class="model-meta-card"><div class="model-meta-card__swatch model-meta-card__swatch--${escapeHtml(id)}"></div><h2>${escapeHtml(item.title)}</h2><p class="model-meta-kind">${escapeHtml(item.kind)}</p><dl><div><dt>Coverage</dt><dd>${escapeHtml(item.coverage)}</dd></div><div><dt>Cadence</dt><dd>${escapeHtml(item.cadence)}</dd></div></dl><p>${escapeHtml(item.note)}</p></article>`;
+    const item = getModelCatalogEntry(id);
+    if (!item) return '';
+    return `<details class="model-meta-card" open><summary><span class="model-swatch model-swatch--${escapeHtml(id)}"></span><span><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.kind)}</small></span></summary><dl><div><dt>Provider</dt><dd>${escapeHtml(item.provider)}</dd></div><div><dt>Coverage</dt><dd>${escapeHtml(item.coverage)}</dd></div><div><dt>Resolution</dt><dd>${escapeHtml(item.resolution)}</dd></div><div><dt>Cadence</dt><dd>${escapeHtml(item.cadence)}</dd></div><div><dt>Horizon</dt><dd>${escapeHtml(item.horizon)}</dd></div></dl><p>${escapeHtml(item.note)}</p></details>`;
   }).join('');
+}
+
+function currentVariable() {
+  return VARIABLES[elements.modelVariable.value] || VARIABLES.temperature;
+}
+
+function valueLabel(value, variable = currentVariable()) {
+  if (!Number.isFinite(Number(value))) return '—';
+  const rounded = variable.decimals ? Number(value).toFixed(variable.decimals) : Math.round(Number(value));
+  return `${rounded} ${variable.unit}`;
 }
 
 function dailyFor(model) {
@@ -96,81 +114,100 @@ function dailyFor(model) {
   return (model?.daily || []).filter((day) => day.dateKey >= today).slice(0, 5);
 }
 
+function hourlyFor(model) {
+  const now = getEtHourKey();
+  return (model?.hourly || []).filter((hour) => getEtHourKey(hour.timestamp) >= now).slice(0, 120);
+}
+
+function formatHourKey(key) {
+  const hour = Number(key.slice(11, 13));
+  if (!Number.isFinite(hour)) return key;
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const normalized = hour % 12 || 12;
+  return `${normalized} ${suffix}`;
+}
+
 function renderChart(results) {
   if (!elements.chart || typeof Chart === 'undefined') return;
   chart?.destroy();
-
-  const allDays = [...new Set(results.flatMap(({ model }) => dailyFor(model).map((day) => day.dateKey)))].sort().slice(0, 5);
-  const colors = { noaa: '#a5b9cf', gfs: '#4da8e8', ecmwf: '#a884e6' };
-  const datasets = [];
-  results.forEach(({ id, model }) => {
-    const days = new Map(dailyFor(model).map((day) => [day.dateKey, day]));
-    datasets.push({ label: `${MODEL_METADATA[id].title} high`, data: allDays.map((dateKey) => days.get(dateKey)?.high ?? null), borderColor: colors[id], backgroundColor: colors[id], tension: 0.25, spanGaps: true, yAxisID: 'temperature' });
-    datasets.push({ label: `${MODEL_METADATA[id].title} low`, data: allDays.map((dateKey) => days.get(dateKey)?.low ?? null), borderColor: colors[id], backgroundColor: colors[id], borderDash: [6, 5], tension: 0.25, spanGaps: true, yAxisID: 'temperature' });
+  const variable = currentVariable();
+  const keys = [...new Set(results.flatMap(({ model }) => hourlyFor(model).map((hour) => getEtHourKey(hour.timestamp))))].sort().slice(0, 72);
+  const datasets = results.map(({ id, model }) => {
+    const values = new Map(hourlyFor(model).map((hour) => [getEtHourKey(hour.timestamp), variable.accessor(hour)]));
+    return { label: getModelCatalogEntry(id)?.label || id, data: keys.map((key) => values.get(key) ?? null), borderColor: COLORS[id] || '#8dc5e8', backgroundColor: COLORS[id] || '#8dc5e8', borderWidth: 2, pointRadius: 0, tension: .22, spanGaps: false };
   });
-
   chart = new Chart(elements.chart, {
     type: 'line',
-    data: { labels: allDays.map(formatWeekdayFromDateKey), datasets },
+    data: { labels: keys.map(formatHourKey), datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: '#c9e2ef', boxWidth: 12 } } },
+      plugins: { legend: { labels: { color: '#d9e7f0', boxWidth: 12, usePointStyle: true } } },
       scales: {
-        x: { ticks: { color: '#8fb4c8' }, grid: { color: 'rgba(143,180,200,0.12)' } },
-        temperature: { ticks: { color: '#c9e2ef', callback: (value) => `${value}°` }, grid: { color: 'rgba(143,180,200,0.16)' } }
+        x: { ticks: { color: '#91afc0', maxTicksLimit: 10 }, grid: { color: 'rgba(145,175,192,.12)' } },
+        y: { ticks: { color: '#d9e7f0', callback: (value) => `${value} ${variable.unit}` }, grid: { color: 'rgba(145,175,192,.15)' } }
       }
     }
   });
 }
 
 function renderTable(results) {
-  const allDays = [...new Set(results.flatMap(({ model }) => dailyFor(model).map((day) => day.dateKey)))].sort().slice(0, 5);
-  const rows = allDays.map((dateKey) => {
-    const values = results.map(({ id, model }) => {
-      const day = dailyFor(model).find((item) => item.dateKey === dateKey);
-      return { id, day };
-    });
-    const highs = values.map(({ day }) => Number(day?.high)).filter(Number.isFinite);
-    const spread = highs.length > 1 ? `${Math.round(Math.max(...highs) - Math.min(...highs))}°F` : '—';
-    return `<tr><th scope="row">${escapeHtml(formatWeekdayFromDateKey(dateKey))}</th>${values.map(({ id, day }) => `<td><strong>${day?.high ?? '—'}°</strong><span>${day?.low ?? '—'}° low</span></td>`).join('')}<td class="spread-cell">${escapeHtml(spread)}</td></tr>`;
+  const variable = currentVariable();
+  const rows = [...new Set(results.flatMap(({ model }) => dailyFor(model).map((day) => day.dateKey)))].sort().slice(0, 5).map((dateKey) => {
+    const cells = results.map(({ id, model }) => {
+      const values = hourlyFor(model).filter((hour) => getEtDateKey(hour.timestamp) === dateKey).map(variable.accessor).filter((value) => Number.isFinite(Number(value)));
+      const average = values.length ? values.reduce((sum, value) => sum + Number(value), 0) / values.length : null;
+      const min = values.length ? Math.min(...values) : null;
+      const max = values.length ? Math.max(...values) : null;
+      return `<td><strong>${escapeHtml(valueLabel(average))}</strong><span>${min === null ? 'Unavailable' : `${escapeHtml(valueLabel(min))} – ${escapeHtml(valueLabel(max))}`}</span></td>`;
+    }).join('');
+    return `<tr><th scope="row">${escapeHtml(formatWeekdayFromDateKey(dateKey))}</th>${cells}</tr>`;
   }).join('');
-  const headings = results.map(({ id }) => `<th scope="col">${escapeHtml(MODEL_METADATA[id].title)}</th>`).join('');
-  elements.table.innerHTML = `<table><caption>Daily deterministic high and low comparison</caption><thead><tr><th scope="col">Day</th>${headings}<th scope="col">High spread</th></tr></thead><tbody>${rows || '<tr><td colspan="4">No comparable daily values were returned.</td></tr>'}</tbody></table><p class="muted table-note">High spread is the difference between the highest and lowest returned high temperature for that day. It is not a probability.</p>`;
+  const headings = results.map(({ id }) => `<th scope="col">${escapeHtml(getModelCatalogEntry(id)?.label || id)}</th>`).join('');
+  elements.table.innerHTML = `<table><caption>Daily summary for ${escapeHtml(variable.label.toLowerCase())}</caption><thead><tr><th scope="col">Day</th>${headings}</tr></thead><tbody>${rows || '<tr><td colspan="3">No comparable values were returned.</td></tr>'}</tbody></table><p class="muted table-note">Daily cells show the mean and range of available hourly values. Missing values remain unavailable.</p>`;
 }
 
 async function loadModels() {
   const ids = selectedModelIds();
   if (!ids.length) {
-    setStatus('Select at least one forecast source.', true);
+    setStatus('Select at least one model.', true);
     return;
   }
-
   const token = ++loadToken;
+  const variable = currentVariable();
   renderMetadata(ids);
-  setStatus(`Loading ${ids.length} source${ids.length === 1 ? '' : 's'} for ${activeLocation.name}…`);
+  setStatus(`Loading ${ids.length} model${ids.length === 1 ? '' : 's'} for ${activeLocation.name}…`);
   elements.loadButton.disabled = true;
   elements.errors.hidden = true;
   elements.errors.innerHTML = '';
-
   const settled = await Promise.allSettled(ids.map(async (id) => ({ id, model: await getForecastSource(id).load(activeLocation) })));
   if (token !== loadToken) return;
-
   const successes = settled.filter((result) => result.status === 'fulfilled').map((result) => result.value);
   const failures = settled.map((result, index) => ({ result, id: ids[index] })).filter(({ result }) => result.status === 'rejected');
   if (successes.length) {
     renderChart(successes);
     renderTable(successes);
   } else {
-    elements.table.innerHTML = '<p class="muted">No source returned forecast data.</p>';
+    elements.table.innerHTML = '<p class="muted">No selected model returned data for this location.</p>';
   }
   if (failures.length) {
     elements.errors.hidden = false;
-    elements.errors.innerHTML = `<p class="eyebrow">Source availability</p><h2>Some selected sources could not be loaded.</h2><ul>${failures.map(({ id, result }) => `<li>${escapeHtml(MODEL_METADATA[id]?.title || id)}: ${escapeHtml(result.reason?.message || 'Unknown request error')}</li>`).join('')}</ul>`;
+    elements.errors.innerHTML = `<p class="eyebrow">Availability</p><h3>Some models could not be loaded</h3><ul>${failures.map(({ id, result }) => `<li>${escapeHtml(getModelCatalogEntry(id)?.label || id)}: ${escapeHtml(result.reason?.message || 'Request failed')}</li>`).join('')}</ul>`;
   }
   elements.loadButton.disabled = false;
-  setStatus(successes.length ? `Compared ${successes.length} source${successes.length === 1 ? '' : 's'} for ${activeLocation.name}.` : 'No forecast sources returned data.', !successes.length);
+  setStatus(successes.length ? `Compared ${successes.length} model${successes.length === 1 ? '' : 's'} for ${activeLocation.name}.` : 'No model data returned.', !successes.length);
+}
+
+function showMode(mode) {
+  document.querySelectorAll('.model-mode').forEach((button) => {
+    const active = button.dataset.mode === mode;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  elements.spatialPanel.hidden = mode !== 'map';
+  elements.comparePanel.hidden = mode !== 'compare';
+  if (mode === 'map') window.setTimeout(() => viewer?.resize(), 80);
 }
 
 setupSearch({
@@ -181,6 +218,34 @@ setupSearch({
 });
 
 setLocation(activeLocation);
+renderCatalog();
 renderMetadata(selectedModelIds());
+elements.chartTitle.textContent = `${currentVariable().label} forecast`;
+elements.chartUnits.textContent = currentVariable().unit;
+
+document.querySelectorAll('.model-mode').forEach((button) => button.addEventListener('click', () => showMode(button.dataset.mode)));
+elements.modelVariable.addEventListener('change', () => {
+  elements.chartTitle.textContent = `${currentVariable().label} forecast`;
+  elements.chartUnits.textContent = currentVariable().unit;
+  loadModels();
+});
 elements.loadButton.addEventListener('click', loadModels);
+
+viewer = createNdfdViewer({ mapElement: elements.map, statusElement: elements.spatialStatus, timeElement: elements.spatialTime });
+elements.spatialHour.addEventListener('input', () => viewer?.setHour(elements.spatialHour.value));
+elements.spatialRegion.addEventListener('change', () => viewer?.setRegion(elements.spatialRegion.value));
+elements.spatialOpacity.addEventListener('input', () => viewer?.setOpacity?.(elements.spatialOpacity.value));
+elements.spatialPrev.addEventListener('click', () => { const value = Math.max(0, Number(elements.spatialHour.value) - 3); elements.spatialHour.value = String(value); viewer?.setHour(value); });
+elements.spatialNext.addEventListener('click', () => { const value = Math.min(24, Number(elements.spatialHour.value) + 3); elements.spatialHour.value = String(value); viewer?.setHour(value); });
+elements.spatialPlay.addEventListener('click', () => {
+  if (stopSpatialPlayback) {
+    stopSpatialPlayback();
+    stopSpatialPlayback = null;
+    elements.spatialPlay.textContent = 'Play';
+    return;
+  }
+  elements.spatialPlay.textContent = 'Pause';
+  stopSpatialPlayback = viewer?.play({ onFrame: (frame) => { elements.spatialHour.value = String(frame); } }) || null;
+});
+
 loadModels();
