@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/leaflet.css" />
-    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-4" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-5" />
   </head>
   <body>
     <div class="app-shell">
@@ -25,7 +25,7 @@
         </div>
         <nav class="workspace-nav" aria-label="Primary">
           <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
-          <a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
           <a class="workspace-link is-active" href="model-lab.html" aria-current="page"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
           <a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
           <a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
@@ -82,7 +82,7 @@
               <div class="model-toolbar__title"><p class="eyebrow">Official gridded guidance</p><h2 id="spatialViewerTitle">NWS / NDFD temperature</h2></div>
               <div class="model-toolbar__controls">
                 <label>Model<select id="spatialModel"><option value="ndfd">NWS / NDFD</option></select></label>
-                <label>Product<select id="spatialProduct"><option value="temperature">2 m temperature</option><option value="apparentTemp">Feels like</option><option value="dewPoint">Dew point</option><option value="windSpeedMph">Wind speed</option><option value="windGustMph">Wind gusts</option><option value="pressureMsl">Sea-level pressure</option><option value="precipAmountIn">Precipitation</option><option value="snowAmountIn">Snowfall</option></select></label>
+                <label>Product<select id="spatialProduct"><option value="temperature">2 m temperature</option><option value="apparentTemp">Feels like</option><option value="dewPoint">Dew point</option><option value="windSpeedMph">Wind speed</option><option value="windGustMph">Wind gusts</option><option value="pressureMsl">Sea-level pressure</option><option value="precipAmountIn">Hourly precipitation</option><option value="snowAmountIn">Snowfall</option><option value="temperature500hPa">500-hPa temperature</option><option value="height500hPa">500-hPa geopotential height</option><option value="temperature850hPa">850-hPa temperature</option><option value="windSpeed300hPa">300-hPa wind speed</option><option value="cape">Surface CAPE</option></select></label>
                 <label>Region<select id="spatialRegion"><option value="northeast">Northeast U.S.</option><option value="southern-new-england">Southern New England</option></select></label>
               </div>
             </div>
@@ -111,6 +111,7 @@
               <label class="model-check"><input id="model-rrfs" type="checkbox" value="rrfs" /><span><strong>RRFS</strong><small>Regional high-resolution model</small></span></label>
               <label class="model-check"><input id="model-ecmwf" type="checkbox" value="ecmwf" checked /><span><strong>ECMWF IFS</strong><small>Global physics model</small></span></label>
               <label class="model-check"><input id="model-aifs" type="checkbox" value="aifs" /><span><strong>ECMWF AIFS</strong><small>AI weather model</small></span></label>
+              <label class="model-check"><input id="model-aigfs" type="checkbox" value="aigfs" /><span><strong>NOAA AIGFS</strong><small>AI weather model</small></span></label>
               <label class="model-check"><input id="model-nbm" type="checkbox" value="nbm" /><span><strong>NBM</strong><small>Blended guidance</small></span></label>
             </div>
             <p class="source-caption">Lines are compared at the same location and local valid times. Deterministic spread is model disagreement, not a calibrated probability.</p>
@@ -127,14 +128,14 @@
 
     <nav class="mobile-nav" aria-label="Mobile navigation">
       <a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a>
-      <a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a>
+      <a href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a>
       <a class="is-active" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a>
       <a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a>
     </nav>
 
     <script src="assets/vendor/leaflet.js"></script>
     <script src="assets/vendor/chart.umd.min.js"></script>
-    <script type="module" src="js/appShell.js?v=20261225-snezweather-4"></script>
-    <script type="module" src="js/model-lab.js?v=20261225-snezweather-4"></script>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-5"></script>
+    <script type="module" src="js/model-lab.js?v=20261225-snezweather-5"></script>
   </body>
 </html>

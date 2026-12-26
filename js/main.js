@@ -1,12 +1,12 @@
 import { CONFIG } from './config.js';
 import { forecastForLocation, nwsAlertsByPoint } from './api.js';
-import { WeatherMap } from './map.js?v=20261225-redesign';
+import { WeatherMap } from './map.js?v=20261225-snezweather-5';
 import { renderMeteogram } from './chart.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
-import { fetchRadarFrames, formatRadarTimestamp } from './radar/frameFetcher.js';
+import { fetchRadarFrames, formatRadarFrameLabel } from './radar/frameFetcher.js';
 import { LeafletRadarLayerManager } from './radar/leafletRadarLayerManager.js';
 import { RadarController } from './radar/radarController.js';
-import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261225-snezweather-4';
+import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261225-snezweather-5';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 
@@ -101,7 +101,7 @@ function setStatus(message, isError = false) {
 function updateRadarTimestamp(index) {
   const frame = radarFrameSet[index];
   if (!frame) return;
-  elements.radarTimestamp.textContent = `Radar: ${formatRadarTimestamp(frame.time)}`;
+  elements.radarTimestamp.textContent = formatRadarFrameLabel(frame);
 }
 
 function setRadarLoadState({ loading, error }) {
@@ -111,7 +111,7 @@ function setRadarLoadState({ loading, error }) {
     return;
   }
   elements.radarLoadState.classList.remove('error');
-  elements.radarLoadState.textContent = loading ? 'Loading radar frames…' : `Radar ready (${radarFrameSet.length} frames)`;
+  elements.radarLoadState.textContent = loading ? 'Loading NOAA radar frames…' : `NOAA MRMS ready (${radarFrameSet.length} frames)`;
 }
 
 function weatherLabel(code) {

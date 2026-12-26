@@ -69,6 +69,7 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 - `RRFS`: implemented and validated for the Southern New England point-comparison workflow
 - `ECMWF IFS`: fully implemented via Open-Meteo
 - `ECMWF AIFS`: implemented and validated for the Southern New England point-comparison workflow
+- `NOAA AIGFS`: implemented through the explicit Open-Meteo model selector and available in Model Lab point comparison
 - `NBM`: implemented and validated for the Southern New England point-comparison workflow
 - `ICON`, `GEM / GDPS`, and ensemble distributions: cataloged as planned; not selectable as live model lines yet
 
@@ -76,13 +77,21 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 
 - Official layer: NWS National Digital Forecast Database 2 m temperature raster
   - Service: `https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer`
-- Model layers: GFS, RRFS, ECMWF IFS, ECMWF AIFS, and NBM
+- Model layers: GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM
   - Endpoint: `https://api.open-meteo.com/v1/forecast`
   - Model-specific identifiers are passed through the `models` parameter.
-  - The viewer requests a regional set of coordinates in one call and renders each returned model grid-cell value as a colored map cell. It does not interpolate or invent values between cells.
-- Products: temperature, apparent temperature, dew point, wind speed, wind gusts, sea-level pressure, hourly precipitation, and snowfall where the selected model supplies the variable.
+-  - The viewer requests a denser regional set of coordinates in one call and renders each returned nearest-provider-grid-cell value as a colored map cell. It does not interpolate or invent values between cells. The denser sample improves visual continuity but does not create resolution beyond the provider's native grid.
+- Products: temperature, apparent temperature, dew point, wind speed, wind gusts, sea-level pressure, hourly precipitation, snowfall, 500-hPa temperature, 500-hPa geopotential height, 850-hPa temperature, 300-hPa wind speed, and CAPE where the selected model supplies the variable.
 - Interaction: model/product/region selectors, forecast-hour slider, previous/next frame, play/pause, opacity, dynamic legend, tooltips, and saved-location marker.
 - RRFS and NBM are CONUS products. When the broader Northeast extent is selected, their field view is constrained to the Southern New England coverage area so the API is not asked for unsupported Canadian/ocean grid cells.
+
+## Radar workspace
+
+- Provider: NOAA/NWS MRMS time-enabled radar base reflectivity ImageServer.
+- Product: national composite reflectivity image, not native individual-radar Level-II data.
+- Published service behavior: approximately five-minute update frequency and a moving four-hour time window. The service reports a pixel size of about 565 m in Web Mercator; the frontend requests bounded export images and does not claim more resolution than the provider field.
+- The frontend queries published observation metadata, deduplicates valid times, requests time-specific PNG exports, and keeps only a bounded frame cache. It labels observation time, age, and provider ingest time where available.
+- NWS alert polygons are requested separately from the public `api.weather.gov` active-alert feed. Native Level-II station products, velocity, dual-polarization fields, and point interrogation remain future work because they require a separate decoder/rendering path and stronger mobile memory controls.
 
 ## Licensing / attribution notes
 - NOAA / NWS API: public US government weather data from [weather.gov](https://www.weather.gov/documentation/services-web-api)
@@ -94,7 +103,8 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 ## Known deployment considerations
 
 - Forecast and Model Lab data are browser requests to public provider endpoints. A restrictive Content Security Policy, ad blocker, or provider outage can prevent a source from loading; the interface reports that state.
-- Radar uses the existing RainViewer integration and the watershed page uses the existing ArcGIS SDK and FeatureServer services. These are external data dependencies and require network access in the deployed browser.
+- Radar uses NOAA/NWS MRMS and the watershed page uses the existing ArcGIS SDK and FeatureServer services. These are external data dependencies and require network access in the deployed browser.
 - Leaflet and Chart.js are now served from `assets/vendor/` instead of third-party script CDNs, so the forecast map, radar, Model Lab map, meteogram, and comparison chart do not depend on external JavaScript execution at page load.
-- Local verification confirmed all six live point-comparison providers, all six selectable spatial model layers, product switching, mobile/desktop layout behavior, radar frame loading, and the watershed ArcGIS layer/label connection.
+- Open-Meteo's free endpoint is non-commercial under its current terms; if SnezWeather becomes an advertising or paid product, the model API licensing and endpoint choice must be reviewed before continued public use.
+- Local verification from the previous iteration confirmed the existing six live point-comparison providers, selectable spatial model layers, product switching, mobile/desktop layout behavior, radar frame loading, and watershed ArcGIS layer/label connection. The SnezWeather 4.0 radar rebuild remains subject to the local verification pass described in the handoff report.
 - The current redesign remains dark-first; a separate light theme switch was not added in this iteration.

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Radar · SnezWeather</title>
+    <meta name="description" content="NOAA/NWS MRMS composite reflectivity radar for Southern New England and the Northeast." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/vendor/leaflet.css" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-5" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-head">
+          <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home"><span class="brand-logo" aria-hidden="true"></span><span class="brand-name">SnezWeather</span></a>
+          <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span></button>
+        </div>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
+          <a class="workspace-link is-active" href="radar.html" aria-current="page"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
+          <a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
+        </nav>
+        <div class="sidebar-rule"></div>
+        <div class="nav-group-label">Radar workspace</div>
+        <div class="sidebar-location-label">NOAA / NWS MRMS</div>
+        <div class="sidebar-footer"><a href="about.html">About SnezWeather</a><a href="sources.html">Source notes</a><a href="contact.html">Contact</a><a href="social.html">Social media</a></div>
+      </aside>
+
+      <header class="mobile-header">
+        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a>
+        <div class="mobile-header-actions"><span class="mobile-header-page">Radar</span><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobileMoreMenu">More <span aria-hidden="true">⌄</span></button></div>
+      </header>
+      <nav id="mobileMoreMenu" class="mobile-more-menu" aria-label="Additional pages" hidden><a href="about.html">About</a><a href="sources.html">Sources</a><a href="contact.html">Contact</a><a href="social.html">Social</a></nav>
+
+      <div class="app-main">
+        <header class="app-topbar">
+          <a class="btn btn-ghost topbar-location" href="index.html">Back to forecast</a>
+          <div class="topbar-meta">Observed radar <span aria-hidden="true">·</span> NOAA/NWS</div>
+        </header>
+
+        <main class="app-content radar-page-content">
+          <div class="status-row"><p id="radarPageStatus" class="status">Loading NOAA radar…</p><span class="data-note">Observations, not a forecast</span></div>
+          <section class="page-heading page-heading--compact radar-page-heading"><div><p class="eyebrow">Radar &amp; alerts</p><h1>Live radar</h1><p class="page-lede">A no-key NOAA/NWS MRMS composite reflectivity view with a bounded four-hour history.</p></div></section>
+
+          <section class="radar-viewer radar-viewer--dedicated" aria-labelledby="radarViewerTitle">
+            <div class="radar-dedicated-toolbar">
+              <div><p class="eyebrow">Composite reflectivity</p><h2 id="radarViewerTitle">Southern New England</h2></div>
+              <div class="radar-dedicated-selectors"><label>Region<select id="radarRegion"><option value="southern-new-england">Southern New England</option><option value="northeast">Northeast U.S.</option></select></label><button id="radarFullscreen" class="btn btn-ghost" type="button">Full screen</button></div>
+            </div>
+            <div id="radarMapStage" class="radar-map-stage">
+              <div id="radarPageMap" class="radar-page-map" role="application" aria-label="NOAA MRMS composite reflectivity radar map"></div>
+              <div class="radar-page-readout"><strong id="radarFrameLabel">Loading observation…</strong><span id="radarDataStatus">Requesting NOAA radar frames</span></div>
+              <div class="radar-page-legend" aria-label="Approximate radar reflectivity legend in decibels relative to Z"><span>Reflectivity · dBZ</span><div class="radar-dbz-bar"></div><div class="radar-dbz-labels"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60+</span></div></div>
+            </div>
+            <div class="radar-dedicated-controls">
+              <div class="radar-control-row"><button id="radarPagePrev" class="btn btn-ghost" type="button">Prev</button><button id="radarPagePlay" class="btn btn-secondary" type="button">Play</button><button id="radarPageNext" class="btn btn-ghost" type="button">Next</button><button id="radarPageLatest" class="btn btn-ghost" type="button">Latest</button><label class="radar-speed-control">Speed<select id="radarPageSpeed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label class="radar-opacity-control">Opacity<input id="radarPageOpacity" type="range" min="0.35" max="1" value="0.85" step="0.05" aria-label="Radar opacity" /></label></div>
+              <input id="radarPageRange" type="range" min="0" max="0" value="0" aria-label="Radar observation timeline" />
+              <div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
+            </div>
+            <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
+            <p class="source-caption">Source: <a href="https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer" target="_blank" rel="noopener">NOAA/NWS MRMS radar image service</a>. The service publishes a national composite reflectivity image on a moving four-hour window. This viewer displays the provider image without fabricating point values.</p>
+          </section>
+
+          <section class="radar-notes-grid" aria-label="Radar notes">
+            <article class="radar-note-card"><p class="eyebrow">What this shows</p><h2>Observed precipitation structure</h2><p>Reflectivity is a radar-derived observation of returned energy. It is not rainfall accumulation, a storm-total estimate, or a forecast of where precipitation will move.</p></article>
+            <article class="radar-note-card"><p class="eyebrow">Current scope</p><h2>Reliable first layer</h2><p>This release prioritizes a stable national mosaic, accurate timestamps, warnings, animation, and mobile performance. Native Level-II station interrogation and velocity products remain a separate engineering phase.</p></article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a class="is-active" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
+
+    <script src="assets/vendor/leaflet.js"></script>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-5"></script>
+    <script type="module" src="js/radar/radar-page.js?v=20261225-snezweather-5"></script>
+  </body>
+</html>

@@ -1,8 +1,8 @@
 import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
-import { getForecastSource } from './forecast/providerRegistry.js?v=20261225-snezweather-4';
-import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261225-snezweather-4';
-import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261225-snezweather-4';
+import { getForecastSource } from './forecast/providerRegistry.js?v=20261225-snezweather-5';
+import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261225-snezweather-5';
+import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261225-snezweather-5';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -18,7 +18,7 @@ const VARIABLES = {
   snowAmountIn: { label: 'Snowfall', unit: 'in', accessor: (item) => item.snowAmountIn, decimals: 2 }
 };
 
-const COLORS = { noaa: '#f2f5f7', gfs: '#5398c6', rrfs: '#64988a', ecmwf: '#a98cdb', aifs: '#e3b878', nbm: '#e58e62' };
+const COLORS = { noaa: '#f2f5f7', gfs: '#5398c6', rrfs: '#64988a', ecmwf: '#a98cdb', aifs: '#e3b878', aigfs: '#47b8c8', nbm: '#e58e62' };
 const elements = {
   status: document.getElementById('modelStatus'),
   locationName: document.getElementById('modelLocationName'),

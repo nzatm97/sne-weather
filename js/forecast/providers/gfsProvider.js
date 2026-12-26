@@ -34,6 +34,17 @@ export async function getAifsForecast(location) {
   });
 }
 
+export async function getAigfsForecast(location) {
+  return getOpenMeteoModelForecast({
+    endpoint: CONFIG.endpoints.forecast,
+    model: 'ncep_aigfs025',
+    cacheNamespace: 'forecast-source-aigfs',
+    sourceId: 'aigfs',
+    sourceLabel: 'NOAA AIGFS',
+    location
+  });
+}
+
 export async function getNbmForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,

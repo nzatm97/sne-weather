@@ -75,6 +75,21 @@ export const MODEL_CATALOG = [
     note: 'The point-comparison adapter preserves the provider’s available cadence; it does not imply native hourly AIFS output.'
   },
   {
+    id: 'aigfs',
+    label: 'NOAA AIGFS',
+    group: 'AI-based',
+    kind: 'AI weather model',
+    status: 'supported',
+    mapModel: 'ncep_aigfs025',
+    provider: 'NOAA / Open-Meteo',
+    coverage: 'Global',
+    resolution: 'About 25 km',
+    cadence: '6-hourly native guidance',
+    horizon: 'Up to 16 days',
+    products: ['Temperature', 'Pressure', 'Wind', 'Precipitation', 'Pressure-level fields'],
+    note: 'Explicitly requested through the Open-Meteo model selector; it remains distinct from deterministic GFS guidance.'
+  },
+  {
     id: 'nbm',
     label: 'NBM',
     group: 'Official and blended',

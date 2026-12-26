@@ -1,5 +1,3 @@
-import { CONFIG } from '../config.js';
-
 export class LeafletRadarLayerManager {
   constructor(map, options = {}) {
     this.map = map;
@@ -35,19 +33,26 @@ export class LeafletRadarLayerManager {
 
   frameUrl(index) {
     const frame = this.frames[index];
-    return frame.tileUrl;
+    return frame.imageUrl || frame.tileUrl;
   }
 
   getOrCreateEntry(index) {
     if (this.layerCache.has(index)) return this.layerCache.get(index);
 
-    const layer = L.tileLayer(this.frameUrl(index), {
+    const frame = this.frames[index];
+    const layer = frame.bounds
+      ? L.imageOverlay(this.frameUrl(index), frame.bounds, {
+        opacity: 0,
+        zIndex: 450,
+        interactive: false,
+        alt: `${frame.provider || 'Radar'} ${frame.product || 'reflectivity'} observation`
+      })
+      : L.tileLayer(this.frameUrl(index), {
       opacity: 0,
       zIndex: 450,
-      attribution: 'RainViewer',
+      attribution: 'NOAA/NWS MRMS',
       tileSize: 512,
       zoomOffset: -1,
-      maxNativeZoom: CONFIG.map.radarMaxNativeZoom,
       updateWhenIdle: false,
       keepBuffer: 4
     });
@@ -90,7 +95,7 @@ export class LeafletRadarLayerManager {
 
     if (entry.status === 'ready') return true;
 
-    const timeout = new Promise((resolve) => setTimeout(() => resolve(false), 2200));
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(false), 9000));
     const loaded = await Promise.race([entry.readyPromise, timeout]);
     if (!loaded && entry.status !== 'ready') {
       entry.status = 'error';

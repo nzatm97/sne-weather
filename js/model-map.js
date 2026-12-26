@@ -1,4 +1,4 @@
-import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-4';
+import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-5';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -18,14 +18,14 @@ const REGIONS = {
   northeast: {
     label: 'Northeast U.S.',
     bounds: [[36.4, -82.5], [47.8, -64.2]],
-    rows: 8,
-    columns: 11
+    rows: 12,
+    columns: 16
   },
   'southern-new-england': {
     label: 'Southern New England',
     bounds: [[40.6, -74.2], [43.2, -69.7]],
-    rows: 7,
-    columns: 10
+    rows: 10,
+    columns: 14
   }
 };
 
@@ -93,6 +93,46 @@ const FIELD_CONFIG = {
     range: [0, 2],
     decimals: 2,
     colors: ['#1b2b3e', '#71b5d5', '#f2f5f7', '#a98cdb', '#ffffff']
+  },
+  temperature500hPa: {
+    label: '500-hPa temperature',
+    unit: '°F',
+    apiField: 'temperature_500hPa',
+    range: [-70, 50],
+    decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+  },
+  height500hPa: {
+    label: '500-hPa geopotential height',
+    unit: 'm',
+    apiField: 'geopotential_height_500hPa',
+    range: [4800, 6000],
+    decimals: 0,
+    colors: ['#35548d', '#68a9c4', '#f2f5f7', '#e3b878', '#d46750']
+  },
+  temperature850hPa: {
+    label: '850-hPa temperature',
+    unit: '°F',
+    apiField: 'temperature_850hPa',
+    range: [-10, 80],
+    decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+  },
+  windSpeed300hPa: {
+    label: '300-hPa wind speed',
+    unit: 'mph',
+    apiField: 'wind_speed_300hPa',
+    range: [0, 180],
+    decimals: 0,
+    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750']
+  },
+  cape: {
+    label: 'Surface CAPE',
+    unit: 'J/kg',
+    apiField: 'cape',
+    range: [0, 4000],
+    decimals: 0,
+    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#d46750']
   }
 };
 
@@ -266,7 +306,7 @@ export function createModelViewer({
     if (sourceNoteElement) {
       sourceNoteElement.innerHTML = currentModel === 'ndfd'
         ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. The NDFD spatial layer currently provides 2 m temperature guidance.'
-        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label} model output. Each colored cell represents the selected variable from a model-specific forecast grid cell requested for this region.`;
+        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label} model output. Each colored cell represents the selected variable from the nearest provider grid cell sampled at a regional coordinate. No values are interpolated between cells.`;
     }
   }
 
@@ -336,7 +376,7 @@ export function createModelViewer({
       rectangle.addTo(fieldLayer);
     });
     const coverageNote = grid.regionId === currentRegion ? '' : ` · ${grid.region.label} coverage`;
-    setReadout(field, hour, `${model.label}${coverageNote}`);
+    setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length} sampled cells`);
   }
 
   async function updateModelField(hour = currentHour) {
