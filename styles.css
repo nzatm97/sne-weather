@@ -116,7 +116,7 @@ a:focus-visible {
 .top-banner {
   height: clamp(188px, 24vw, 280px);
   width: 100%;
-  background: #032139 url('assets/SNEZWEATHER-logo.png?v=20261225') center/contain no-repeat;
+  background: #032139 url('assets/SNEZWEATHER-logo.png?v=20261225-airflow') center/contain no-repeat;
   border-bottom: 1px solid rgba(57, 199, 243, 0.34);
 }
 
