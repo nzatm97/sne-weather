@@ -23,9 +23,28 @@ function setCollapsed(shell, button, collapsed) {
 
 const shell = document.querySelector('.app-shell');
 const toggle = document.getElementById('sidebarToggle');
+const mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
+const mobileMenu = document.getElementById('mobileMoreMenu');
 
 if (shell && toggle) {
   setCollapsed(shell, toggle, readCollapsedState());
   toggle.addEventListener('click', () => setCollapsed(shell, toggle, !shell.classList.contains('is-sidebar-collapsed')));
 }
 
+if (mobileMenuToggle && mobileMenu) {
+  const setMobileMenu = (open) => {
+    mobileMenu.hidden = !open;
+    mobileMenuToggle.setAttribute('aria-expanded', String(open));
+  };
+
+  mobileMenuToggle.addEventListener('click', () => setMobileMenu(mobileMenu.hidden));
+  mobileMenu.addEventListener('click', (event) => {
+    if (event.target?.closest?.('a')) setMobileMenu(false);
+  });
+  document.addEventListener('click', (event) => {
+    if (!mobileMenu.hidden && !mobileMenu.contains(event.target) && !mobileMenuToggle.contains(event.target)) setMobileMenu(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMobileMenu(false);
+  });
+}

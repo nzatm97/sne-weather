@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { getForecastSource } from './forecast/providerRegistry.js';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js';
-import { createNdfdViewer } from './model-map.js';
+import { createModelViewer, getModelMapOptions } from './model-map.js';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -37,6 +37,12 @@ const elements = {
   spatialPanel: document.getElementById('spatialViewPanel'),
   comparePanel: document.getElementById('comparePanel'),
   map: document.getElementById('modelMap'),
+  spatialModel: document.getElementById('spatialModel'),
+  spatialProduct: document.getElementById('spatialProduct'),
+  spatialTitle: document.getElementById('spatialViewerTitle'),
+  spatialSourceNote: document.getElementById('spatialSourceNote'),
+  spatialLegendUnit: document.getElementById('spatialLegendUnit'),
+  spatialLegendLabels: document.getElementById('spatialLegendLabels'),
   spatialStatus: document.getElementById('spatialMapStatus'),
   spatialTime: document.getElementById('spatialTime'),
   spatialHour: document.getElementById('spatialHour'),
@@ -89,6 +95,10 @@ function selectedModelIds() {
 
 function renderCatalog() {
   elements.catalog.innerHTML = MODEL_CATALOG.map((model) => `<article class="catalog-item catalog-item--${model.status}"><div class="catalog-item__top"><span class="model-swatch model-swatch--${escapeHtml(model.id)}"></span><span class="catalog-status">${model.status === 'supported' ? 'Available' : 'Planned'}</span></div><h3>${escapeHtml(model.label)}</h3><p>${escapeHtml(model.kind)}</p><small>${escapeHtml(model.provider)} · ${escapeHtml(model.coverage)}</small></article>`).join('');
+}
+
+function renderSpatialModelOptions() {
+  elements.spatialModel.innerHTML = getModelMapOptions().map(({ id, label }) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
 }
 
 function renderMetadata(ids) {
@@ -219,6 +229,7 @@ setupSearch({
 
 setLocation(activeLocation);
 renderCatalog();
+renderSpatialModelOptions();
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;
 elements.chartUnits.textContent = currentVariable().unit;
@@ -231,7 +242,18 @@ elements.modelVariable.addEventListener('change', () => {
 });
 elements.loadButton.addEventListener('click', loadModels);
 
-viewer = createNdfdViewer({ mapElement: elements.map, statusElement: elements.spatialStatus, timeElement: elements.spatialTime });
+viewer = createModelViewer({
+  mapElement: elements.map,
+  statusElement: elements.spatialStatus,
+  timeElement: elements.spatialTime,
+  titleElement: elements.spatialTitle,
+  sourceNoteElement: elements.spatialSourceNote,
+  legendUnitElement: elements.spatialLegendUnit,
+  legendLabelsElement: elements.spatialLegendLabels,
+  locationElement: elements.locationName
+});
+elements.spatialModel.addEventListener('change', () => viewer?.setModel(elements.spatialModel.value));
+elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));
 elements.spatialHour.addEventListener('input', () => viewer?.setHour(elements.spatialHour.value));
 elements.spatialRegion.addEventListener('change', () => viewer?.setRegion(elements.spatialRegion.value));
 elements.spatialOpacity.addEventListener('input', () => viewer?.setOpacity?.(elements.spatialOpacity.value));

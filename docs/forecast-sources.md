@@ -74,10 +74,15 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 
 ## Spatial viewer
 
-- Product: NWS National Digital Forecast Database temperature raster
-- Service: `https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer`
-- Interaction: Northeast / Southern New England extent, forecast-hour slider, previous/next frame, play/pause, opacity, legend, and saved-location marker
-- The viewer uses the service's time-enabled ArcGIS export endpoint. It does not fabricate contours or claim to display raw GFS/IFS/AIFS fields.
+- Official layer: NWS National Digital Forecast Database 2 m temperature raster
+  - Service: `https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer`
+- Model layers: GFS, RRFS, ECMWF IFS, ECMWF AIFS, and NBM
+  - Endpoint: `https://api.open-meteo.com/v1/forecast`
+  - Model-specific identifiers are passed through the `models` parameter.
+  - The viewer requests a regional set of coordinates in one call and renders each returned model grid-cell value as a colored map cell. It does not interpolate or invent values between cells.
+- Products: temperature, apparent temperature, dew point, wind speed, wind gusts, sea-level pressure, hourly precipitation, and snowfall where the selected model supplies the variable.
+- Interaction: model/product/region selectors, forecast-hour slider, previous/next frame, play/pause, opacity, dynamic legend, tooltips, and saved-location marker.
+- RRFS and NBM are CONUS products. When the broader Northeast extent is selected, their field view is constrained to the Southern New England coverage area so the API is not asked for unsupported Canadian/ocean grid cells.
 
 ## Licensing / attribution notes
 - NOAA / NWS API: public US government weather data from [weather.gov](https://www.weather.gov/documentation/services-web-api)
@@ -89,6 +94,7 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 ## Known deployment considerations
 
 - Forecast and Model Lab data are browser requests to public provider endpoints. A restrictive Content Security Policy, ad blocker, or provider outage can prevent a source from loading; the interface reports that state.
-- Radar uses the existing RainViewer integration and the watershed page uses the existing ArcGIS SDK and FeatureServer services. These are external dependencies and require network access in the deployed browser.
-- Local verification confirmed NWS forecast data, all six live point-comparison providers, mobile/desktop layout behavior, and the watershed ArcGIS layer/label connection. The local in-app browser did not load Leaflet from its CDN, so the new NDFD map's rendered tiles and existing RainViewer animation still need a deployed-domain Safari check. The NDFD export URL and map lifecycle are implemented in `js/model-map.js`.
+- Radar uses the existing RainViewer integration and the watershed page uses the existing ArcGIS SDK and FeatureServer services. These are external data dependencies and require network access in the deployed browser.
+- Leaflet and Chart.js are now served from `assets/vendor/` instead of third-party script CDNs, so the forecast map, radar, Model Lab map, meteogram, and comparison chart do not depend on external JavaScript execution at page load.
+- Local verification confirmed all six live point-comparison providers, all six selectable spatial model layers, product switching, mobile/desktop layout behavior, radar frame loading, and the watershed ArcGIS layer/label connection.
 - The current redesign remains dark-first; a separate light theme switch was not added in this iteration.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forecast Source Notes · SnezWeather</title>
+    <meta name="description" content="Forecast, model, radar, and GIS source notes for SnezWeather." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=20261225-snezweather-3" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Primary navigation">
+        <div class="sidebar-head"><a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home"><span class="brand-logo" aria-hidden="true"></span><span class="brand-name">SnezWeather</span></a><button id="sidebarToggle" class="sidebar-toggle" type="button" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><span class="sidebar-toggle__icon" aria-hidden="true">‹</span><span class="sidebar-toggle__label">Collapse</span></button></div>
+        <nav class="workspace-nav" aria-label="Primary">
+          <a class="workspace-link" href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span><span class="nav-label">Forecast</span></a>
+          <a class="workspace-link" href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span><span class="nav-label">Radar</span></a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span><span class="nav-label">Model Lab</span></a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon nav-icon--observations" aria-hidden="true"></span><span class="nav-label">Observations</span></a>
+          <a class="workspace-link" href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span><span class="nav-label">Water &amp; Terrain</span></a>
+        </nav>
+        <div class="sidebar-footer"><a href="about.html">About SnezWeather</a><a class="is-current-secondary" href="sources.html" aria-current="page">Source notes</a><a href="contact.html">Contact</a><a href="social.html">Social media</a></div>
+      </aside>
+      <header class="mobile-header"><a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a><div class="mobile-header-actions"><span class="mobile-header-page">Source notes</span><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobileMoreMenu">More <span aria-hidden="true">⌄</span></button></div></header>
+      <nav id="mobileMoreMenu" class="mobile-more-menu" aria-label="Additional pages" hidden><a href="about.html">About</a><a href="sources.html">Sources</a><a href="contact.html">Contact</a><a href="social.html">Social</a></nav>
+      <div class="app-main">
+        <header class="app-topbar"><div class="topbar-meta">Weather, understood.</div></header>
+        <main class="app-content info-page">
+          <div class="status-row"><p class="status">How the data reaches the dashboard</p></div>
+          <section class="info-hero"><p class="eyebrow">SnezWeather documentation</p><h1>Forecast source notes</h1><p class="info-lede">The site labels the provider behind each forecast, model field, radar frame, and environmental layer.</p></section>
+          <div class="info-grid">
+            <section class="info-section"><h2>Forecast providers</h2><p><strong>NOAA / NWS</strong> supplies the default point forecast, active alerts, and official U.S. warning information through the weather.gov API.</p><p><strong>Open-Meteo</strong> supplies the current-condition feed and the selectable GFS, RRFS, ECMWF IFS, ECMWF AIFS, and NBM model forecasts. Each model request is explicit; a failed provider is reported rather than silently replaced.</p></section>
+            <section class="info-section"><h2>Model Lab map</h2><p>The NWS/NDFD view is an official 2 m temperature raster. The other model views request model-specific values at a regional grid of coordinates and render those returned grid cells with tooltips.</p><p>Available products include temperature, feels-like temperature, dew point, wind speed, wind gusts, sea-level pressure, precipitation, and snowfall where the selected provider supplies them. RRFS and NBM are constrained to Southern New England when the broader Northeast view would include unsupported points.</p></section>
+            <section class="info-section"><h2>Radar and maps</h2><p>Radar animation uses RainViewer frame metadata and Leaflet with OpenStreetMap basemap attribution. The Connecticut Watershed Explorer uses CT DEEP / CT ECO and USGS ArcGIS services for basins, municipalities, rivers, and labels.</p><p>These tools require an internet connection because the weather and GIS data are retrieved in the browser.</p></section>
+            <section class="info-section"><h2>Technical notes</h2><p>Times are normalized to Eastern Time. Model disagreement is displayed as a diagnostic spread, not as a calibrated probability. Missing values remain unavailable instead of being filled from another source.</p><a href="docs/forecast-sources.md">Read the full technical documentation</a></section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a href="index.html#radar"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
+    <script type="module" src="js/appShell.js?v=20261225-snezweather-3"></script>
+  </body>
+</html>

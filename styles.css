@@ -2106,6 +2106,34 @@ body {
   display: none;
 }
 
+.mobile-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .55rem;
+  min-width: 0;
+}
+
+.mobile-menu-toggle {
+  display: none;
+  align-items: center;
+  gap: .25rem;
+  min-height: 34px;
+  padding: .35rem .6rem;
+  border: 1px solid var(--sw-line);
+  border-radius: 8px;
+  color: var(--sw-text);
+  background: #142638;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mobile-more-menu {
+  display: none;
+}
+
 /* Model Lab */
 .model-lab-content {
   display: grid;
@@ -3267,6 +3295,42 @@ body {
     font-size: .8rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+
+  .mobile-more-menu:not([hidden]) {
+    position: fixed;
+    top: 55px;
+    right: .85rem;
+    z-index: 40;
+    display: grid;
+    min-width: 172px;
+    padding: .35rem;
+    border: 1px solid var(--sw-line);
+    border-radius: 10px;
+    background: rgba(20, 38, 56, .98);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .3);
+  }
+
+  .mobile-more-menu a {
+    display: block;
+    padding: .6rem .7rem;
+    border-radius: 7px;
+    color: var(--sw-text);
+    text-decoration: none;
+    font-size: .82rem;
+    font-weight: 700;
+  }
+
+  .mobile-more-menu a:hover,
+  .mobile-more-menu a:focus-visible {
+    background: rgba(83, 152, 198, .22);
+    color: var(--sw-sky);
+    outline: none;
   }
 
   .app-topbar {

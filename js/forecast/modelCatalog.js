@@ -5,6 +5,7 @@ export const MODEL_CATALOG = [
     group: 'Official forecast',
     kind: 'Official point forecast',
     status: 'supported',
+    mapKind: 'ndfd',
     provider: 'National Weather Service',
     coverage: 'United States',
     resolution: 'Point / local office guidance',
@@ -19,6 +20,7 @@ export const MODEL_CATALOG = [
     group: 'Physics-based',
     kind: 'Global numerical model',
     status: 'supported',
+    mapModel: 'ncep_gfs_seamless',
     provider: 'NOAA / Open-Meteo',
     coverage: 'Global',
     resolution: 'About 13–25 km',
@@ -33,6 +35,7 @@ export const MODEL_CATALOG = [
     group: 'Regional high resolution',
     kind: 'Regional numerical model',
     status: 'supported',
+    mapModel: 'ncep_rrfs_conus',
     provider: 'NOAA / Open-Meteo',
     coverage: 'North America / CONUS',
     resolution: 'About 3 km over CONUS',
@@ -47,6 +50,7 @@ export const MODEL_CATALOG = [
     group: 'Physics-based',
     kind: 'Global numerical model',
     status: 'supported',
+    mapModel: 'ecmwf_ifs',
     provider: 'ECMWF / Open-Meteo',
     coverage: 'Global',
     resolution: '9 km HRES pathway',
@@ -61,6 +65,7 @@ export const MODEL_CATALOG = [
     group: 'AI-based',
     kind: 'AI weather model',
     status: 'supported',
+    mapModel: 'ecmwf_aifs025_single',
     provider: 'ECMWF / Open-Meteo',
     coverage: 'Global',
     resolution: 'About 25–28 km',
@@ -75,6 +80,7 @@ export const MODEL_CATALOG = [
     group: 'Official and blended',
     kind: 'Blended guidance',
     status: 'supported',
+    mapModel: 'ncep_nbm_conus',
     provider: 'NOAA / Open-Meteo',
     coverage: 'CONUS / North America',
     resolution: 'About 2.5 km',
@@ -132,4 +138,3 @@ export const SUPPORTED_MODEL_CATALOG = MODEL_CATALOG.filter((model) => model.sta
 export function getModelCatalogEntry(id) {
   return MODEL_CATALOG.find((model) => model.id === id) || null;
 }
-

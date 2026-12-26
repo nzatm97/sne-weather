@@ -4,7 +4,7 @@ import { getOpenMeteoModelForecast } from './openMeteoModelProvider.js';
 export async function getGfsForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,
-    model: 'gfs_seamless',
+    model: 'ncep_gfs_seamless',
     cacheNamespace: 'forecast-source-gfs',
     sourceId: 'gfs',
     sourceLabel: 'GFS',
@@ -15,7 +15,7 @@ export async function getGfsForecast(location) {
 export async function getRrfsForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,
-    model: 'rrfs_conus',
+    model: 'ncep_rrfs_conus',
     cacheNamespace: 'forecast-source-rrfs',
     sourceId: 'rrfs',
     sourceLabel: 'RRFS',
@@ -26,7 +26,7 @@ export async function getRrfsForecast(location) {
 export async function getAifsForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,
-    model: 'ecmwf_aifs025',
+    model: 'ecmwf_aifs025_single',
     cacheNamespace: 'forecast-source-aifs',
     sourceId: 'aifs',
     sourceLabel: 'ECMWF AIFS',
@@ -37,7 +37,7 @@ export async function getAifsForecast(location) {
 export async function getNbmForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,
-    model: 'nbm_conus',
+    model: 'ncep_nbm_conus',
     cacheNamespace: 'forecast-source-nbm',
     sourceId: 'nbm',
     sourceLabel: 'NBM',
