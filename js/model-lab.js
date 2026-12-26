@@ -1,8 +1,8 @@
 import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
-import { getForecastSource } from './forecast/providerRegistry.js?v=20261225-snezweather-5';
-import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261225-snezweather-5';
-import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261225-snezweather-5';
+import { getForecastSource } from './forecast/providerRegistry.js?v=20261225-snezweather-6';
+import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261225-snezweather-6';
+import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261225-snezweather-6';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -230,6 +230,7 @@ setupSearch({
 setLocation(activeLocation);
 renderCatalog();
 renderSpatialModelOptions();
+elements.spatialModel.value = 'aigfs';
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;
 elements.chartUnits.textContent = currentVariable().unit;
@@ -250,7 +251,8 @@ viewer = createModelViewer({
   sourceNoteElement: elements.spatialSourceNote,
   legendUnitElement: elements.spatialLegendUnit,
   legendLabelsElement: elements.spatialLegendLabels,
-  locationElement: elements.locationName
+  locationElement: elements.locationName,
+  initialModel: elements.spatialModel.value
 });
 elements.spatialModel.addEventListener('change', () => viewer?.setModel(elements.spatialModel.value));
 elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));

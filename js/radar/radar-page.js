@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
-import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js';
-import { LeafletRadarLayerManager } from './leafletRadarLayerManager.js';
-import { RadarController } from './radarController.js';
+import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261225-snezweather-6';
+import { LeafletRadarLayerManager } from './leafletRadarLayerManager.js?v=20261225-snezweather-6';
+import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
   'southern-new-england': {
@@ -123,7 +123,16 @@ function ensureMap() {
     },
     onEachFeature: (feature, layer) => layer.bindPopup(buildAlertPopup(feature))
   }).addTo(radarMap);
+  fitMapToRegion(REGIONS[activeRegion]);
   return true;
+}
+
+function fitMapToRegion(region) {
+  if (!radarMap || !region?.bounds) return;
+  radarMap.fitBounds(region.bounds, {
+    padding: [20, 20],
+    maxZoom: activeRegion === 'southern-new-england' ? 8 : 6
+  });
 }
 
 function imageWidth() {
@@ -135,6 +144,7 @@ async function loadRadar({ force = false, preserveTime = false } = {}) {
   if (!ensureMap()) return;
   const token = ++loadingToken;
   const region = REGIONS[activeRegion];
+  fitMapToRegion(region);
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
   setStatus(`Loading ${region.label} NOAA MRMS radar…`);
@@ -162,7 +172,10 @@ async function loadRadar({ force = false, preserveTime = false } = {}) {
       }
     });
     radarManager.setFrames(frames);
-    await radarManager.setFrame(targetIndex, { animate: false });
+    const readyIndex = await radarManager.setFrame(targetIndex, { animate: false });
+    if (readyIndex === null) {
+      throw new Error('NOAA returned radar metadata, but the observation image could not be rendered.');
+    }
     radarController = new RadarController({
       getFrameCount: () => frames.length,
       onFrame: (index, options) => radarManager.setFrame(index, options),

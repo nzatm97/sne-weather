@@ -66,17 +66,25 @@ export class LeafletRadarLayerManager {
     };
 
     entry.readyPromise = new Promise((resolve) => {
+      let settled = false;
+      const resolveOnce = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const markError = (message = 'A radar frame failed to load.') => {
+        entry.status = 'error';
+        this.setState({ loading: false, error: message });
+        resolveOnce(false);
+      };
       layer.on('load', () => {
         entry.status = 'ready';
-        resolve(true);
+        resolveOnce(true);
       });
+      layer.on('error', () => markError('A radar observation image failed to load.'));
       layer.on('tileerror', () => {
         entry.tileErrors += 1;
-        if (entry.status === 'loading' && entry.tileErrors >= 3) {
-          entry.status = 'error';
-          this.setState({ loading: false, error: 'A radar frame failed to load.' });
-          resolve(false);
-        }
+        if (entry.status === 'loading' && entry.tileErrors >= 3) markError();
       });
     });
 
@@ -94,6 +102,16 @@ export class LeafletRadarLayerManager {
     }
 
     if (entry.status === 'ready') return true;
+
+    const image = entry.layer.getElement?.();
+    if (image?.complete) {
+      if (image.naturalWidth > 0) {
+        entry.status = 'ready';
+        return true;
+      }
+      entry.status = 'error';
+      return false;
+    }
 
     const timeout = new Promise((resolve) => setTimeout(() => resolve(false), 9000));
     const loaded = await Promise.race([entry.readyPromise, timeout]);
@@ -154,7 +172,7 @@ export class LeafletRadarLayerManager {
 
     if (!ready) {
       this.setState({ loading: false, error: 'Radar frame timeout; skipping.' });
-      return this.currentIndex;
+      return null;
     }
 
     const nextEntry = this.getOrCreateEntry(bounded);

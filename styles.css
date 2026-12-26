@@ -3149,6 +3149,14 @@ body {
   background: #274663;
 }
 
+.model-map--sampled-grid {
+  background: #102337;
+}
+
+.model-map--sampled-grid .leaflet-tile-pane {
+  filter: saturate(.72) brightness(.76);
+}
+
 .map-readout,
 .map-legend {
   position: absolute;

@@ -1,4 +1,4 @@
-import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-5';
+import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-6';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -269,7 +269,8 @@ export function createModelViewer({
   sourceNoteElement,
   legendUnitElement,
   legendLabelsElement,
-  locationElement
+  locationElement,
+  initialModel = 'ndfd'
 }) {
   if (!mapElement || typeof L === 'undefined') {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -288,7 +289,7 @@ export function createModelViewer({
   let marker = null;
   let currentHour = 3;
   let currentRegion = 'northeast';
-  let currentModel = 'ndfd';
+  let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
   let currentProduct = 'temperature';
   let pendingUpdate = 0;
   let requestToken = 0;
@@ -308,6 +309,7 @@ export function createModelViewer({
         ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. The NDFD spatial layer currently provides 2 m temperature guidance.'
         : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label} model output. Each colored cell represents the selected variable from the nearest provider grid cell sampled at a regional coordinate. No values are interpolated between cells.`;
     }
+    mapElement.classList.toggle('model-map--sampled-grid', currentModel !== 'ndfd');
   }
 
   function updateMarker(location = selectedLocation()) {
