@@ -10,6 +10,14 @@ function styleForSeverity(severity = '') {
 
 export class WeatherMap {
   constructor(elementId) {
+    if (typeof L === 'undefined') {
+      this.map = null;
+      this.alertLayer = null;
+      this.locationMarker = null;
+      this.disabled = true;
+      return;
+    }
+
     this.map = L.map(elementId, { zoomControl: true }).setView(
       [CONFIG.defaultLocation.lat, CONFIG.defaultLocation.lon],
       CONFIG.map.initialZoom
@@ -34,21 +42,25 @@ export class WeatherMap {
   }
 
   setCenter(lat, lon, zoom = 8) {
+    if (this.disabled) return;
     this.map.setView([lat, lon], zoom, { animate: true });
     this.locationMarker.setLatLng([lat, lon]);
   }
 
   updateAlerts(alertFeatures) {
+    if (this.disabled) return;
     this.alertLayer.clearLayers();
     this.alertLayer.addData(alertFeatures);
   }
 
   toggleAlerts(visible) {
+    if (this.disabled) return;
     if (visible) this.alertLayer.addTo(this.map);
     else this.map.removeLayer(this.alertLayer);
   }
 
   zoomToAlert(feature) {
+    if (this.disabled) return;
     const layer = L.geoJSON(feature);
     const bounds = layer.getBounds();
     if (bounds.isValid()) this.map.fitBounds(bounds.pad(0.5));

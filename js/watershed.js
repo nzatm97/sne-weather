@@ -61,9 +61,32 @@ if (typeof require !== 'function') {
     };
     const majorPoly = hydro('poly', true), majorLine = hydro('line', true), minorPoly = hydro('poly', false), minorLine = hydro('line', false);
     const riverNames = new GraphicsLayer({ title: 'Unique river names', listMode: 'hide', popupEnabled: false });
-    const map = new EsriMap({ layers: [context, major, sub, majorOutline, towns, minorPoly, minorLine, majorPoly, majorLine, riverNames] });
+    const selectedLocationLayer = new GraphicsLayer({ title: 'Selected weather location', listMode: 'hide', popupEnabled: false });
+    const map = new EsriMap({ layers: [context, major, sub, majorOutline, towns, minorPoly, minorLine, majorPoly, majorLine, riverNames, selectedLocationLayer] });
     const view = new MapView({ container: 'watershedView', map, extent, background: { color: '#e4f0f4' }, constraints: { snapToZoom: false }, popup: { dockEnabled: true, dockOptions: { position: 'bottom-right', breakpoint: false } } });
     view.ui.add(new ScaleBar({ view, unit: 'dual' }), 'bottom-left');
+    async function focusSavedWeatherLocation() {
+      let place;
+      try { place = JSON.parse(localStorage.getItem('sne-active-location') || 'null'); } catch (error) { place = null; }
+      const lat = Number(place?.lat), lon = Number(place?.lon);
+      if (!place || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < extent.ymin || lat > extent.ymax || lon < extent.xmin || lon > extent.xmax) return;
+      const point = new Point({ longitude: lon, latitude: lat, spatialReference: { wkid: 4326 } });
+      selectedLocationLayer.removeAll();
+      selectedLocationLayer.add(new Graphic({
+        geometry: point,
+        attributes: { name: place.name },
+        symbol: { type: 'simple-marker', style: 'circle', color: '#f5a623', size: 12, outline: { color: '#ffffff', width: 2 } },
+        popupTemplate: { title: 'Selected forecast location', content: place.name }
+      }));
+      await view.goTo({ target: point, zoom: 10 }, { duration: 700 });
+      try {
+        const query = major.createQuery(); query.geometry = point; query.spatialRelationship = 'intersects'; query.returnGeometry = false; query.outFields = ['MAJOR', 'MBAS_NO'];
+        const result = await major.queryFeatures(query); const basin = result.features?.[0]?.attributes?.MAJOR;
+        status.textContent = basin ? `Selected location: ${place.name} · ${basin} basin.` : `Selected location: ${place.name}.`;
+      } catch (error) {
+        status.textContent = `Selected location: ${place.name}. Basin lookup unavailable.`;
+      }
+    }
     const on = (id, fn) => document.getElementById(id).addEventListener('change', (event) => fn(event.target.checked));
     on('town', (visible) => { towns.visible = visible; }); on('townlabels', (visible) => { towns.labelsVisible = visible; }); on('context', (visible) => { context.visible = visible; }); on('basinlabels', (visible) => { major.labelsVisible = visible; sub.labelsVisible = visible; });
     let riverMode = 'major', revision = 0, labelsTimer;
@@ -101,6 +124,6 @@ if (typeof require !== 'function') {
     document.querySelectorAll('[name=mode]').forEach((element) => element.addEventListener('change', () => { const isMajor = element.value === 'major'; major.visible = isMajor; sub.visible = !isMajor; majorOutline.visible = !isMajor; }));
     document.getElementById('home').onclick = () => view.goTo(extent);
     document.getElementById('export').onclick = async () => { try { const shot = await view.takeScreenshot(); const link = document.createElement('a'); link.href = shot.dataUrl; link.download = 'CT_watersheds.png'; link.click(); } catch (error) { status.textContent = `PNG export failed: ${error.message}`; } };
-    view.when(async () => { const layers = [major, sub, towns, context, majorLine, majorPoly, minorLine, minorPoly, majorOutline]; const results = await Promise.allSettled(layers.map((layer) => layer.load())); const failures = results.map((result, index) => result.status === 'rejected' ? layers[index].title : null).filter(Boolean); status.textContent = failures.length ? `Could not load: ${failures.join(', ')}` : 'Live data connected. Zoom for detail.'; scheduleLabels(); }).catch((error) => { status.textContent = `Map could not initialize: ${error.message}`; });
+    view.when(async () => { const layers = [major, sub, towns, context, majorLine, majorPoly, minorLine, minorPoly, majorOutline]; const results = await Promise.allSettled(layers.map((layer) => layer.load())); const failures = results.map((result, index) => result.status === 'rejected' ? layers[index].title : null).filter(Boolean); status.textContent = failures.length ? `Could not load: ${failures.join(', ')}` : 'Live data connected. Zoom for detail.'; scheduleLabels(); if (!failures.length) await focusSavedWeatherLocation(); }).catch((error) => { status.textContent = `Map could not initialize: ${error.message}`; });
   }, (error) => { status.textContent = `ArcGIS library failed to load. Check your internet connection. ${error?.message || ''}`; });
 }

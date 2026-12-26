@@ -1,29 +1,38 @@
 import { CONFIG } from './config.js';
 import { forecastForLocation, nwsAlertsByPoint } from './api.js';
-import { WeatherMap } from './map.js';
+import { WeatherMap } from './map.js?v=20261225-redesign';
 import { renderMeteogram } from './chart.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { fetchRadarFrames, formatRadarTimestamp } from './radar/frameFetcher.js';
 import { LeafletRadarLayerManager } from './radar/leafletRadarLayerManager.js';
 import { RadarController } from './radar/radarController.js';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js';
+import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 
 const FORECAST_SOURCE_STORAGE_KEY = 'sne-forecast-source';
+const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
 const BAS_WEATHER_ICON_BASE = 'https://cdn.jsdelivr.net/gh/basmilius/weather-icons/production/fill/all';
 
 const elements = {
   status: document.getElementById('status'),
   currentPlace: document.getElementById('currentPlace'),
+  topbarSource: document.getElementById('topbarSource'),
   searchInput: document.getElementById('locationSearch'),
   searchResults: document.getElementById('searchResults'),
   recentSearches: document.getElementById('recentSearches'),
+  sidebarRecents: document.getElementById('sidebarRecents'),
   myLocationBtn: document.getElementById('myLocationBtn'),
   currentIconLarge: document.getElementById('currentIconLarge'),
   tempNow: document.getElementById('tempNow'),
   feelsNow: document.getElementById('feelsNow'),
   windNow: document.getElementById('windNow'),
   summaryNow: document.getElementById('summaryNow'),
+  currentUpdated: document.getElementById('currentUpdated'),
+  weatherStoryTitle: document.getElementById('weatherStoryTitle'),
+  weatherStoryBody: document.getElementById('weatherStoryBody'),
+  weatherStoryFacts: document.getElementById('weatherStoryFacts'),
+  weatherStoryWindow: document.getElementById('weatherStoryWindow'),
   dailyGrid: document.getElementById('dailyGrid'),
   hourlyGrid: document.getElementById('hourlyGrid'),
   alertsList: document.getElementById('alertsList'),
@@ -40,16 +49,40 @@ const elements = {
   meteogramRange: document.getElementById('meteogramRange'),
   layerRadar: document.getElementById('layerRadar'),
   forecastSource: document.getElementById('forecastSource'),
-  forecastSourceStatus: document.getElementById('forecastSourceStatus')
+  forecastSourceStatus: document.getElementById('forecastSourceStatus'),
+  dayDetailModal: document.getElementById('dayDetailModal'),
+  dayDetailEyebrow: document.getElementById('dayDetailEyebrow'),
+  dayDetailTitle: document.getElementById('dayDetailTitle'),
+  dayDetailClose: document.getElementById('dayDetailClose'),
+  dayDetailSummary: document.getElementById('dayDetailSummary'),
+  dayDetailMetrics: document.getElementById('dayDetailMetrics'),
+  dayDetailChart: document.getElementById('dayDetailChart'),
+  dayDetailHourly: document.getElementById('dayDetailHourly')
 };
 
 if (!elements.status) throw new Error('Home page elements are missing.');
 
 const weatherMap = new WeatherMap('map');
-let activeLocation = { ...CONFIG.defaultLocation };
+function loadActiveLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVE_LOCATION_STORAGE_KEY) || 'null');
+    if (saved && typeof saved.name === 'string' && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lon))) {
+      return { name: saved.name, lat: Number(saved.lat), lon: Number(saved.lon) };
+    }
+  } catch {
+    // Ignore malformed preference data and return to the safe default.
+  }
+  return { ...CONFIG.defaultLocation };
+}
+
+let activeLocation = loadActiveLocation();
 let latestMeteogramForecast = null;
 let latestSourceForecast = null;
+let latestAlerts = [];
 let selectedForecastSource = localStorage.getItem(FORECAST_SOURCE_STORAGE_KEY) || 'noaa';
+let visibleDailyForecast = [];
+let dayDetailChart = null;
+let locationRequestId = 0;
 
 let radarFrameSet = [];
 let radarManager;
@@ -141,18 +174,37 @@ function weatherIconName({ label, weatherCode, isDay, timestamp } = {}) {
 
 function weatherIconMarkup(data = {}, className = 'weather-icon-svg') {
   const name = weatherIconName(data);
-  const label = String(data.label || 'Weather');
+  const label = escapeHtml(String(data.label || 'Weather'));
   const src = `${BAS_WEATHER_ICON_BASE}/${name}.svg`;
   return `<img src="${src}" alt="${label}" class="${className}" loading="lazy" decoding="async" />`;
 }
 
+function escapeHtml(value = '') {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function renderCurrent(data) {
   const current = data.current;
-  elements.tempNow.textContent = `${Math.round(current.temperature_2m)}°F`;
-  elements.feelsNow.textContent = `${Math.round(current.apparent_temperature)}°F`;
-  elements.windNow.textContent = `${Math.round(current.wind_speed_10m)} mph`;
+  const temperature = Number(current?.temperature_2m);
+  const apparent = Number(current?.apparent_temperature);
+  const wind = Number(current?.wind_speed_10m);
+  elements.tempNow.textContent = Number.isFinite(temperature) ? `${Math.round(temperature)}°F` : '--';
+  elements.feelsNow.textContent = Number.isFinite(apparent) ? `${Math.round(apparent)}°F` : '--';
+  elements.windNow.textContent = Number.isFinite(wind) ? `${Math.round(wind)} mph` : '--';
   const summary = weatherLabel(current.weather_code);
   elements.summaryNow.textContent = summary;
+  if (elements.currentUpdated) {
+    const timestamp = current?.time ? new Date(current.time) : null;
+    const stamp = timestamp && !Number.isNaN(timestamp.valueOf())
+      ? timestamp.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+      : 'latest available cycle';
+    elements.currentUpdated.textContent = `Open-Meteo current conditions · ${stamp}`;
+  }
   if (elements.currentIconLarge) {
     elements.currentIconLarge.innerHTML = weatherIconMarkup({
       label: summary,
@@ -177,11 +229,38 @@ function normalizeSourceStatus(model) {
   if (model.comingSoon) {
     elements.forecastSourceStatus.textContent = model.message || `${model.sourceLabel} is coming soon.`;
     elements.forecastSourceStatus.classList.remove('error');
+    if (elements.topbarSource) elements.topbarSource.textContent = model.sourceLabel;
     return;
   }
 
   elements.forecastSourceStatus.textContent = `Selected: ${model.sourceLabel}`;
   elements.forecastSourceStatus.classList.remove('error');
+  if (elements.topbarSource) elements.topbarSource.textContent = model.sourceLabel.replace('National Weather Service (NOAA/NWS)', 'NWS');
+}
+
+function renderForecastStory() {
+  if (!latestSourceForecast || latestSourceForecast.comingSoon) return;
+  const story = buildForecastStory({
+    daily: etFilterDaily(latestSourceForecast.daily || []),
+    hourly: etFilterHourly(latestSourceForecast.hourly || []),
+    alerts: latestAlerts
+  });
+
+  if (elements.weatherStoryTitle) elements.weatherStoryTitle.textContent = story.title;
+  if (elements.weatherStoryBody) elements.weatherStoryBody.textContent = story.body;
+  if (elements.weatherStoryFacts) {
+    elements.weatherStoryFacts.innerHTML = '';
+    story.facts.forEach((fact) => {
+      const item = document.createElement('div');
+      item.className = 'story-fact';
+      item.innerHTML = `<span>${escapeHtml(fact.label)}</span><strong>${escapeHtml(fact.value)}</strong>`;
+      elements.weatherStoryFacts.append(item);
+    });
+  }
+  if (elements.weatherStoryWindow) {
+    elements.weatherStoryWindow.hidden = !story.outdoorWindow;
+    elements.weatherStoryWindow.textContent = story.outdoorWindow || '';
+  }
 }
 
 function renderHourlyFromSource(model) {
@@ -223,45 +302,39 @@ function renderHourlyFromSource(model) {
 
 function renderDailyFromSource(model) {
   elements.dailyGrid.innerHTML = '';
+  visibleDailyForecast = [];
   if (model.comingSoon) {
     elements.dailyGrid.innerHTML = `<p class="muted">${model.message}</p>`;
     return;
   }
 
   const visibleDaily = etFilterDaily(model.daily || []);
+  visibleDailyForecast = visibleDaily;
   if (!visibleDaily.length) {
     elements.dailyGrid.innerHTML = '<p class="muted">No daily data available for upcoming ET days.</p>';
     return;
   }
 
   visibleDaily.forEach((day) => {
-    const details = day.details?.filter((item) => item?.value !== null && item?.value !== undefined && item?.value !== '') || [];
-    const detailRows = details.map((item) => `<div class="daily-detail-row"><span>${item.label}</span><strong>${item.value}</strong></div>`).join('');
     const dayName = day.timestamp ? formatEtWeekday(day.timestamp) : formatWeekdayFromDateKey(day.dateKey);
     const highDisplay = day.high === null || day.high === undefined ? '--' : `${Math.round(day.high)}°`;
     const lowDisplay = day.low === null || day.low === undefined ? '--' : `${Math.round(day.low)}°`;
+    const rainDisplay = day.precipChance === null || day.precipChance === undefined ? null : `${Math.round(day.precipChance)}% rain`;
 
-    const card = document.createElement('article');
-    card.className = 'daily-accordion';
-    card.innerHTML = `
-      <details>
-        <summary>
-          <div class="daily-summary-main">
-            <div class="weather-icon">${weatherIconMarkup({ label: day.shortText, weatherCode: day.weatherCode, isDay: day.isDay, timestamp: day.timestamp })}</div>
-            <div>
-              <div class="mini-card__title">${dayName}</div>
-              <div class="mini-card__meta">${day.shortText}</div>
-            </div>
-          </div>
-          <div class="daily-summary-temp">${highDisplay} / ${lowDisplay}</div>
-        </summary>
-        <div class="daily-details-wrap">
-          ${detailRows || '<p class="muted">Additional fields unavailable for this day.</p>'}
-        </div>
-      </details>
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'daily-card';
+    button.dataset.dayIndex = String(visibleDailyForecast.indexOf(day));
+    button.setAttribute('aria-label', `Open forecast detail for ${dayName}`);
+    button.innerHTML = `
+      <span class="daily-card__top"><span class="daily-card__day">${escapeHtml(dayName)}</span><span class="daily-card__icon">${weatherIconMarkup({ label: day.shortText, weatherCode: day.weatherCode, isDay: day.isDay, timestamp: day.timestamp })}</span></span>
+      <span class="daily-card__summary">${escapeHtml(day.shortText || 'Forecast')}</span>
+      <span class="daily-card__temps"><strong>${escapeHtml(highDisplay)}</strong><span>${escapeHtml(lowDisplay)}</span></span>
+      ${rainDisplay ? `<span class="daily-card__rain">${escapeHtml(rainDisplay)}</span>` : ''}
+      <span class="daily-card__action">View detail</span>
     `;
-
-    elements.dailyGrid.append(card);
+    button.addEventListener('click', () => openDayDetail(Number(button.dataset.dayIndex)));
+    elements.dailyGrid.append(button);
   });
 
   const todayKey = getEtDateKey();
@@ -276,6 +349,99 @@ function renderForecastPanels() {
   normalizeSourceStatus(latestSourceForecast);
   renderHourlyFromSource(latestSourceForecast);
   renderDailyFromSource(latestSourceForecast);
+  renderForecastStory();
+}
+
+function renderDayDetailChart(hours) {
+  if (!elements.dayDetailChart || typeof Chart === 'undefined') return;
+  dayDetailChart?.destroy();
+  if (!hours.length) return;
+
+  const labels = hours.map((hour) => formatEtHourLabel(hour.timestamp));
+  const temperatures = hours.map((hour) => Number.isFinite(Number(hour.temp)) ? Number(hour.temp) : null);
+  const rainChance = hours.map((hour) => Number.isFinite(Number(hour.precipChance)) ? Number(hour.precipChance) : null);
+
+  dayDetailChart = new Chart(elements.dayDetailChart, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Temperature °F',
+          data: temperatures,
+          borderColor: '#6bdcff',
+          backgroundColor: 'rgba(107, 220, 255, 0.14)',
+          fill: true,
+          tension: 0.28,
+          spanGaps: true,
+          yAxisID: 'temperature'
+        },
+        {
+          label: 'Rain chance %',
+          data: rainChance,
+          borderColor: '#ffca59',
+          backgroundColor: 'rgba(255, 202, 89, 0.14)',
+          tension: 0.28,
+          spanGaps: true,
+          yAxisID: 'precipitation'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#c9e2ef' } } },
+      scales: {
+        x: { ticks: { color: '#8fb4c8' }, grid: { color: 'rgba(143,180,200,0.12)' } },
+        temperature: { position: 'left', ticks: { color: '#6bdcff' }, grid: { color: 'rgba(143,180,200,0.16)' } },
+        precipitation: { position: 'right', min: 0, max: 100, ticks: { color: '#ffca59', callback: (value) => `${value}%` }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+function openDayDetail(index) {
+  const day = visibleDailyForecast[index];
+  if (!day || !elements.dayDetailModal) return;
+
+  const dayName = day.timestamp ? formatEtWeekday(day.timestamp) : formatWeekdayFromDateKey(day.dateKey);
+  const hours = (latestSourceForecast?.hourly || []).filter((hour) => getEtDateKey(hour.timestamp) === day.dateKey);
+  const metrics = [
+    ['High', day.high, '°F'],
+    ['Low', day.low, '°F'],
+    ['Rain chance', day.precipChance, '%'],
+    ['Peak wind', day.windSpeedMph, ' mph']
+  ].filter(([, value]) => value !== null && value !== undefined && Number.isFinite(Number(value)));
+
+  elements.dayDetailEyebrow.textContent = `${dayName} · ${activeLocation.name.split(',').slice(0, 2).join(',')}`;
+  elements.dayDetailTitle.textContent = day.shortText || 'Forecast detail';
+  elements.dayDetailSummary.textContent = `A source-labeled forecast for ${dayName}. Values are displayed only when supplied by ${latestSourceForecast.sourceLabel}.`;
+  elements.dayDetailMetrics.innerHTML = metrics.map(([label, value, suffix]) => `<div><span>${escapeHtml(label)}</span><strong>${Math.round(Number(value))}${escapeHtml(suffix)}</strong></div>`).join('');
+  elements.dayDetailHourly.innerHTML = '';
+
+  if (!hours.length) {
+    elements.dayDetailHourly.innerHTML = '<p class="muted">Hourly detail is not available for this day from the selected source.</p>';
+  } else {
+    hours.forEach((hour) => {
+      const row = document.createElement('div');
+      row.className = 'detail-hour-row';
+      const temp = Number.isFinite(Number(hour.temp)) ? `${Math.round(Number(hour.temp))}°F` : '--';
+      const chance = Number.isFinite(Number(hour.precipChance)) ? `${Math.round(Number(hour.precipChance))}% rain` : 'Rain chance unavailable';
+      row.innerHTML = `<span>${escapeHtml(formatEtHourLabel(hour.timestamp))}</span><strong>${escapeHtml(temp)}</strong><span>${escapeHtml(hour.shortText || 'Forecast')} · ${escapeHtml(chance)}</span>`;
+      elements.dayDetailHourly.append(row);
+    });
+  }
+
+  renderDayDetailChart(hours);
+  if (typeof elements.dayDetailModal.showModal === 'function') elements.dayDetailModal.showModal();
+  else elements.dayDetailModal.setAttribute('open', '');
+}
+
+function closeDayDetail() {
+  if (!elements.dayDetailModal) return;
+  if (typeof elements.dayDetailModal.close === 'function') elements.dayDetailModal.close();
+  else elements.dayDetailModal.removeAttribute('open');
 }
 
 function renderAlerts(alerts) {
@@ -289,6 +455,7 @@ function renderAlerts(alerts) {
 
   const formatMultiline = (value = '') => escapeHtml(value).replaceAll('\n', '<br />');
 
+  latestAlerts = alerts;
   elements.alertsList.innerHTML = '';
   if (!alerts.length) {
     elements.alertsList.innerHTML = '<li class="muted">No active NWS alerts for this forecast zone.</li>';
@@ -340,28 +507,37 @@ function renderAlerts(alerts) {
 
 function renderRecents() {
   const recents = loadRecentSearches();
-  elements.recentSearches.innerHTML = '';
-  recents.forEach((entry) => {
-    const btn = document.createElement('button');
-    btn.className = 'pill';
-    btn.textContent = entry.name.split(',').slice(0, 2).join(',');
-    btn.addEventListener('click', () => updateLocation(entry));
-    elements.recentSearches.append(btn);
+  const containers = [elements.recentSearches, elements.sidebarRecents].filter(Boolean);
+  containers.forEach((container) => {
+    container.innerHTML = '';
+    if (!recents.length) {
+      container.innerHTML = '<span class="muted">No saved locations yet.</span>';
+      return;
+    }
+    recents.forEach((entry) => {
+      const btn = document.createElement('button');
+      btn.className = container === elements.sidebarRecents ? 'sidebar-location' : 'pill';
+      btn.textContent = entry.name.split(',').slice(0, 2).join(',');
+      btn.addEventListener('click', () => updateLocation(entry));
+      container.append(btn);
+    });
   });
 }
 
-async function loadSourceForecast(place, sourceId, { showLoading = false } = {}) {
+async function loadSourceForecast(place, sourceId, { showLoading = false, requestId = null } = {}) {
   const source = getForecastSource(sourceId);
   if (showLoading) {
     elements.forecastSourceStatus.textContent = `Loading ${source.label}...`;
   }
 
   const model = await source.load(place);
+  if (requestId !== null && requestId !== locationRequestId) return false;
   latestSourceForecast = model;
   selectedForecastSource = source.id;
   localStorage.setItem(FORECAST_SOURCE_STORAGE_KEY, source.id);
   if (elements.forecastSource) elements.forecastSource.value = source.id;
   renderForecastPanels();
+  return true;
 }
 
 async function refreshForecastForEtBoundary() {
@@ -403,7 +579,9 @@ function startEtBoundaryWatch() {
 }
 
 async function updateLocation(place) {
+  const requestId = ++locationRequestId;
   activeLocation = place;
+  localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(place));
   elements.currentPlace.textContent = place.name;
   weatherMap.setCenter(place.lat, place.lon);
   saveRecentSearch(place);
@@ -414,12 +592,15 @@ async function updateLocation(place) {
     const [meteogramForecast, alerts] = await Promise.all([forecastForLocation(place.lat, place.lon), nwsAlertsByPoint(place.lat, place.lon)]);
     latestMeteogramForecast = meteogramForecast;
 
+    if (requestId !== locationRequestId) return;
+
     renderCurrent(meteogramForecast);
     renderMeteogram('meteogram', meteogramForecast.hourly, Number(elements.meteogramRange.value));
     renderAlerts(alerts);
     weatherMap.updateAlerts(alerts.filter((a) => a.geometry));
 
-    await loadSourceForecast(place, selectedForecastSource, { showLoading: true });
+    await loadSourceForecast(place, selectedForecastSource, { showLoading: true, requestId });
+    if (requestId !== locationRequestId) return;
 
     lastEtDateKey = getEtDateKey();
     lastEtHourKey = getEtHourKey();
@@ -430,6 +611,11 @@ async function updateLocation(place) {
 }
 
 async function initRadar() {
+  if (!weatherMap.map) {
+    setRadarLoadState({ loading: false, error: 'Interactive map library could not be loaded.' });
+    return;
+  }
+
   try {
     radarFrameSet = await fetchRadarFrames({ force: true });
     elements.radarFrameRange.max = String(radarFrameSet.length - 1);
@@ -554,6 +740,11 @@ function setupControls() {
   elements.meteogramRange.addEventListener('change', () => {
     if (!latestMeteogramForecast) return;
     renderMeteogram('meteogram', latestMeteogramForecast.hourly, Number(elements.meteogramRange.value));
+  });
+
+  elements.dayDetailClose?.addEventListener('click', closeDayDetail);
+  elements.dayDetailModal?.addEventListener('click', (event) => {
+    if (event.target === elements.dayDetailModal) closeDayDetail();
   });
 
   if (elements.forecastSource) {

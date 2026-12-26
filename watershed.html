@@ -8,11 +8,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261225-logo" />
+    <link rel="stylesheet" href="styles.css?v=20261225-redesign-4" />
     <link rel="stylesheet" href="https://js.arcgis.com/4.32/esri/themes/light/main.css" />
     <script src="https://js.arcgis.com/4.32/"></script>
     <style>
-      .watershed-page .content-wrap { width: min(1520px, 96vw); }
+      .watershed-page .content-wrap { width: min(1380px, 100%); }
       .watershed-page .watershed-card { overflow: hidden; }
       .watershed-page .watershed-header { padding: 1.15rem 1.35rem; background: linear-gradient(135deg, #06233a, #0d5275); color: #fff; border-bottom: 2px solid #39c7f3; }
       .watershed-page .watershed-header h1 { color: #fff; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
@@ -47,18 +47,29 @@
     </style>
   </head>
   <body class="watershed-page">
-    <div class="site-layout">
-      <aside class="sidebar">
-        <div class="top-banner" role="img" aria-label="SNEZ Weather banner"></div>
-        <nav>
-          <a class="nav-link" href="index.html">Home</a>
-          <a class="nav-link" href="about.html">About Us</a>
-          <a class="nav-link" href="contact.html">Contact</a>
-          <a class="nav-link" href="social.html">Social Media</a>
-          <a class="nav-link active" href="watershed.html">Watershed Explorer</a>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Primary navigation">
+        <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
+          <span class="brand-logo" aria-hidden="true"></span>
+          <span class="brand-name">SnezWeather</span>
+        </a>
+        <div class="nav-group-label">Workspace</div>
+        <nav class="workspace-nav">
+          <a class="workspace-link" href="index.html"><span class="nav-icon">○</span>Forecast</a>
+          <a class="workspace-link" href="index.html#radar"><span class="nav-icon">◌</span>Radar &amp; satellite</a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon">⌁</span>Model Lab</a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon">◉</span>Observations</a>
+          <a class="workspace-link is-active" href="watershed.html" aria-current="page"><span class="nav-icon">⌁</span>Water &amp; terrain</a>
         </nav>
+        <div class="sidebar-rule"></div>
+        <div class="sidebar-footer">
+          <a href="about.html">About &amp; methodology</a>
+          <a href="contact.html">Contact</a>
+          <a href="social.html">Social media</a>
+        </div>
       </aside>
-      <div class="content-wrap">
+      <div class="app-main">
+        <div class="app-content content-wrap">
         <section class="card watershed-card">
           <header class="watershed-header">
             <h1>Connecticut Watershed Explorer</h1>
@@ -97,6 +108,13 @@
         </section>
       </div>
     </div>
-    <script src="js/watershed.js"></script>
+    </div>
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <a href="index.html"><span>○</span>Forecast</a>
+      <a href="index.html#radar"><span>◌</span>Radar</a>
+      <a href="model-lab.html"><span>⌁</span>Models</a>
+      <a class="is-active" href="watershed.html"><span>⌁</span>Explore</a>
+    </nav>
+    <script src="js/watershed.js?v=20261225-redesign-4"></script>
   </body>
 </html>

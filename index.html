@@ -3,172 +3,193 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Southern New England Weather</title>
-    <meta name="description" content="Southern New England Weather dashboard with radar, alerts, meteogram, and layered map insights." />
+    <title>Forecast · SnezWeather</title>
+    <meta name="description" content="SnezWeather forecast dashboard with official alerts, radar, model context, and Southern New England environmental insight." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-    <link rel="stylesheet" href="styles.css?v=20261225-logo" />
+    <link rel="stylesheet" href="styles.css?v=20261225-redesign-4" />
   </head>
   <body>
-    <div class="site-layout">
-      <aside class="sidebar">
-        <div class="top-banner" role="img" aria-label="SNEZ Weather banner"></div>
-        <nav>
-          <a class="nav-link active" href="index.html">Home</a>
-          <a class="nav-link" href="about.html">About Us</a>
-          <a class="nav-link" href="contact.html">Contact</a>
-          <a class="nav-link" href="social.html">Social Media</a>
-          <a class="nav-link" href="watershed.html">Watershed Explorer</a>
+    <div class="app-shell">
+      <aside class="app-sidebar" aria-label="Primary navigation">
+        <a class="brand-lockup" href="index.html" aria-label="SnezWeather forecast home">
+          <span class="brand-logo" aria-hidden="true"></span>
+          <span class="brand-name">SnezWeather</span>
+        </a>
+
+        <div class="nav-group-label">Workspace</div>
+        <nav class="workspace-nav">
+          <a class="workspace-link is-active" href="index.html" aria-current="page"><span class="nav-icon">○</span>Forecast</a>
+          <a class="workspace-link" href="index.html#radar"><span class="nav-icon">◌</span>Radar &amp; satellite</a>
+          <a class="workspace-link" href="model-lab.html"><span class="nav-icon">⌁</span>Model Lab</a>
+          <a class="workspace-link" href="index.html#observations"><span class="nav-icon">◉</span>Observations</a>
+          <a class="workspace-link" href="watershed.html"><span class="nav-icon">⌁</span>Water &amp; terrain</a>
         </nav>
+
+        <div class="sidebar-rule"></div>
+        <div class="nav-group-label">Saved locations</div>
+        <div id="sidebarRecents" class="sidebar-recents"></div>
+
+        <div class="sidebar-footer">
+          <a href="about.html">About &amp; methodology</a>
+          <a href="contact.html">Contact</a>
+          <a href="social.html">Social media</a>
+        </div>
       </aside>
 
-      <div class="content-wrap">
-        <section class="hero-photo card">
-          <div class="hero-panels">
-            <section class="hero-action-panel hero-action-panel--location">
-              <h1 class="step-heading">Choose Your Location</h1>
-              <div class="location-controls">
-                <div class="search-wrap">
-                  <input id="locationSearch" type="search" placeholder="Search city, state (e.g., Boston, MA)" aria-label="Location search" />
-                  <ul id="searchResults" class="search-results" aria-label="Location suggestions"></ul>
-                </div>
-                <button id="myLocationBtn" class="btn btn-secondary">My location</button>
-              </div>
-            </section>
-
-            <section class="hero-action-panel hero-action-panel--model">
-              <h1 class="step-heading">Choose Your Weather Model.</h1>
-              <label for="forecastSource" class="sr-only">Forecast Source</label>
-              <select id="forecastSource" aria-label="Forecast Source">
-                <option value="noaa">National Weather Service (NOAA/NWS)</option>
-                <option value="gfs">American Model (GFS)</option>
-                <option value="ecmwf">European Model (ECMWF)</option>
-              </select>
-              <p id="forecastSourceStatus" class="muted">Selected: National Weather Service (NOAA/NWS)</p>
-              <p class="step-subtle" aria-hidden="true">Scroll to View Forecast ↓</p>
-            </section>
+      <div class="app-main">
+        <header class="app-topbar">
+          <div class="topbar-search search-wrap">
+            <span class="search-symbol" aria-hidden="true">⌕</span>
+            <label for="locationSearch" class="sr-only">Search for a location</label>
+            <input id="locationSearch" type="search" placeholder="Search for a location…" autocomplete="off" />
+            <ul id="searchResults" class="search-results" aria-label="Location suggestions"></ul>
           </div>
-        </section>
+          <button id="myLocationBtn" class="btn btn-ghost topbar-location" type="button">Use my location</button>
+          <div class="topbar-meta">°F <span aria-hidden="true">·</span> <span id="topbarSource">NWS</span></div>
+        </header>
 
-        <p id="status" class="status">Initializing dashboard…</p>
+        <div class="app-content">
+          <div class="status-row">
+            <p id="status" class="status">Initializing dashboard…</p>
+            <span class="data-note">Weather, understood.</span>
+          </div>
 
-        <main class="grid-layout">
-          <section class="map-panel card">
-            <div class="map-header">
-              <h2 id="currentPlace">Hartford, CT</h2>
-              <span class="badge">Radar + Alerts</span>
+          <section class="page-heading">
+            <div>
+              <p class="eyebrow">Local forecast <span aria-hidden="true">·</span> updated automatically</p>
+              <h1 id="currentPlace">Hartford, CT</h1>
             </div>
-
-            <section class="current-hero card">
-              <div class="current-hero__icon" id="currentIconLarge" aria-hidden="true">--</div>
-              <div class="current-hero__main">
-                <p class="current-hero__label">Current Conditions</p>
-                <div class="current-hero__temp" id="tempNow">--</div>
-                <div class="current-hero__summary" id="summaryNow">--</div>
-              </div>
-              <div class="current-hero__meta">
-                <div><span class="metric">Feels</span><strong id="feelsNow">--</strong></div>
-                <div><span class="metric">Wind</span><strong id="windNow">--</strong></div>
-              </div>
-            </section>
-
-            <div class="layer-controls">
-              <span class="chip">Overlay</span>
-              <label><input id="layerRadar" type="checkbox" checked /> Radar</label>
-            </div>
-
-            <div id="map" class="map"></div>
-
-            <div class="controls-grid">
-              <div class="radar-controls">
-                <h3>Radar Timeline</h3>
-                <div class="inline-controls">
-                  <button id="radarPrevBtn" class="btn btn-ghost" aria-label="Previous radar frame">Prev</button>
-                  <button id="radarPlayBtn" class="btn">Play</button>
-                  <button id="radarNextBtn" class="btn btn-ghost" aria-label="Next radar frame">Next</button>
-                  <button id="radarLatestBtn" class="btn btn-secondary">Latest</button>
-                </div>
-                <div class="inline-controls">
-                  <input id="radarFrameRange" type="range" min="0" max="0" value="0" />
-                </div>
-                <div class="inline-controls">
-                  <label for="radarSpeed">Speed</label>
-                  <select id="radarSpeed">
-                    <option value="0.75">0.75x</option>
-                    <option value="1" selected>1x</option>
-                    <option value="1.25">1.25x</option>
-                    <option value="1.5">1.5x</option>
-                  </select>
-                  <label for="radarOpacity">Opacity</label>
-                  <input id="radarOpacity" type="range" min="0.2" max="1" value="0.72" step="0.05" />
-                  <span id="radarTimestamp" class="muted value-mono">--:--</span>
-                </div>
-                <div class="inline-controls">
-                  <span id="radarLoadState" class="muted">Loading radar…</span>
-                </div>
-              </div>
-              <div class="legend">
-                <h3>Reflectivity</h3>
-                <div class="legend-bar"></div>
-                <div class="legend-scale"><span>Light</span><span>Moderate</span><span>Heavy</span></div>
-              </div>
+            <div class="source-picker">
+              <label for="forecastSource">Forecast source</label>
+              <select id="forecastSource" aria-label="Forecast source"></select>
+              <span id="forecastSourceStatus" class="muted">Selected: NOAA / NWS</span>
             </div>
           </section>
 
-          <aside class="side-panel">
-            <section class="card">
-              <details class="alerts-details" open>
-                <summary>
-                  <span>NWS Alerts</span>
-                  <small>Tap to expand</small>
-                </summary>
-                <div class="alerts-tools">
-                  <label><input id="alertsToggle" type="checkbox" checked /> Show polygons</label>
+          <main class="forecast-workspace">
+            <section class="forecast-column">
+              <section class="current-card card" aria-labelledby="currentConditionsTitle">
+                <div class="current-card-main">
+                  <div id="currentIconLarge" class="current-icon" aria-hidden="true">--</div>
+                  <div>
+                    <p id="currentConditionsTitle" class="eyebrow">Current conditions · observed/model estimate</p>
+                    <div id="tempNow" class="current-temperature">--</div>
+                    <div id="summaryNow" class="current-summary">--</div>
+                    <p id="currentUpdated" class="muted current-updated">Open-Meteo current conditions · updating…</p>
+                  </div>
                 </div>
-                <ul id="alertsList" class="alerts-list"></ul>
-              </details>
+                <div class="current-metrics">
+                  <div><span>Feels like</span><strong id="feelsNow">--</strong></div>
+                  <div><span>Wind</span><strong id="windNow">--</strong></div>
+                </div>
+              </section>
+
+              <section id="weatherStoryCard" class="weather-story card" aria-labelledby="weatherStoryTitle">
+                <div class="story-kicker">The weather story</div>
+                <h2 id="weatherStoryTitle">Reading the forecast…</h2>
+                <p id="weatherStoryBody" class="story-body">Verified forecast facts will appear here once the forecast loads.</p>
+                <div id="weatherStoryFacts" class="story-facts"></div>
+                <div id="weatherStoryWindow" class="story-window" hidden></div>
+              </section>
+
+              <section id="radar" class="radar-workspace card" aria-labelledby="radarTitle">
+                <div class="section-head section-head--workspace">
+                  <div>
+                    <p class="eyebrow">Radar &amp; alerts</p>
+                    <h2 id="radarTitle">Live precipitation context</h2>
+                  </div>
+                  <div class="layer-controls">
+                    <label><input id="layerRadar" type="checkbox" checked /> Radar</label>
+                    <label><input id="alertsToggle" type="checkbox" checked /> Alerts</label>
+                  </div>
+                </div>
+                <div id="map" class="map"></div>
+                <div class="radar-toolbar">
+                  <div class="radar-controls">
+                    <div class="inline-controls">
+                      <button id="radarPrevBtn" class="btn btn-ghost" type="button" aria-label="Previous radar frame">Prev</button>
+                      <button id="radarPlayBtn" class="btn" type="button">Play</button>
+                      <button id="radarNextBtn" class="btn btn-ghost" type="button" aria-label="Next radar frame">Next</button>
+                      <button id="radarLatestBtn" class="btn btn-secondary" type="button">Latest</button>
+                    </div>
+                    <input id="radarFrameRange" type="range" min="0" max="0" value="0" aria-label="Radar timeline" />
+                    <div class="inline-controls radar-options">
+                      <label for="radarSpeed">Speed</label>
+                      <select id="radarSpeed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+                      <label for="radarOpacity">Opacity</label>
+                      <input id="radarOpacity" type="range" min="0.2" max="1" value="0.72" step="0.05" aria-label="Radar opacity" />
+                      <span id="radarTimestamp" class="muted value-mono">--:--</span>
+                    </div>
+                    <span id="radarLoadState" class="muted">Loading radar…</span>
+                  </div>
+                  <div class="legend"><span class="legend-label">Reflectivity</span><div class="legend-bar"></div><div class="legend-scale"><span>Light</span><span>Moderate</span><span>Heavy</span></div></div>
+                </div>
+              </section>
+
+              <section class="daily-section" aria-labelledby="dailyTitle">
+                <div class="section-head section-head--workspace">
+                  <div><p class="eyebrow">Next five days</p><h2 id="dailyTitle">Daily outlook</h2></div>
+                  <span class="muted">Select a day for detail</span>
+                </div>
+                <div id="dailyGrid" class="daily-grid"></div>
+              </section>
+
+              <section id="observations" class="card observations-card" aria-labelledby="observationsTitle">
+                <div class="section-head"><div><p class="eyebrow">Recent and near-term signal</p><h2 id="observationsTitle">Observations &amp; hourly context</h2></div><select id="meteogramRange" aria-label="Meteogram range"><option value="24">24 hours</option><option value="48" selected>48 hours</option><option value="72">72 hours</option></select></div>
+                <div class="meteogram-wrap"><canvas id="meteogram"></canvas></div>
+              </section>
             </section>
 
-            <section class="card">
-              <div class="section-head">
-                <h3>Past Weather (Meteogram)</h3>
-                <select id="meteogramRange">
-                  <option value="24">24h</option>
-                  <option value="48" selected>48h</option>
-                  <option value="72">72h</option>
-                </select>
-              </div>
-              <div class="meteogram-wrap"><canvas id="meteogram"></canvas></div>
-            </section>
-
-            <section class="card">
-              <details class="hourly-details">
-                <summary>
-                  <span>Next 18 Hours Forecast</span>
-                  <small>Tap to expand</small>
-                </summary>
-                <div id="hourlyGrid" class="hourly-grid"></div>
-              </details>
-            </section>
-
-            <section class="card">
-              <h3>5-Day Forecast</h3>
-              <div id="dailyGrid" class="daily-grid"></div>
-            </section>
-
-            <section class="card">
-              <h3>Recent Searches</h3>
-              <div id="recentSearches" class="pill-row"></div>
-            </section>
-          </aside>
-        </main>
+            <aside class="forecast-rail">
+              <section class="card rail-card">
+                <details class="alerts-details" open>
+                  <summary><span>Official NWS alerts</span><small>Authoritative warnings</small></summary>
+                  <ul id="alertsList" class="alerts-list"></ul>
+                </details>
+              </section>
+              <section class="card rail-card">
+                <details class="hourly-details" open>
+                  <summary><span>Next 18 hours</span><small>Local time</small></summary>
+                  <div id="hourlyGrid" class="hourly-grid"></div>
+                </details>
+              </section>
+              <section class="card rail-card">
+                <h2 class="rail-title">Recent locations</h2>
+                <div id="recentSearches" class="pill-row"></div>
+              </section>
+              <section class="card rail-card rail-methodology">
+                <p class="eyebrow">Data provenance</p>
+                <p>Forecasts are labeled by source. NWS alerts remain authoritative; model spread is shown as disagreement, not probability.</p>
+                <a href="about.html">Read methodology →</a>
+              </section>
+            </aside>
+          </main>
+        </div>
       </div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <a class="is-active" href="index.html"><span>○</span>Forecast</a>
+      <a href="index.html#radar"><span>◌</span>Radar</a>
+      <a href="model-lab.html"><span>⌁</span>Models</a>
+      <a href="watershed.html"><span>⌁</span>Explore</a>
+    </nav>
+
+    <dialog id="dayDetailModal" class="day-detail-modal">
+      <div class="modal-head"><div><p id="dayDetailEyebrow" class="eyebrow">Daily forecast</p><h2 id="dayDetailTitle">Forecast detail</h2></div><button id="dayDetailClose" class="btn btn-ghost" type="button" aria-label="Close forecast detail">Close</button></div>
+      <p id="dayDetailSummary" class="modal-summary"></p>
+      <div id="dayDetailMetrics" class="detail-metrics"></div>
+      <div class="day-detail-chart-wrap"><canvas id="dayDetailChart" aria-label="Hourly temperature and precipitation chart"></canvas></div>
+      <h3>Hourly detail</h3>
+      <div id="dayDetailHourly" class="day-detail-hourly"></div>
+      <p class="muted detail-source-note">Values are shown only when supplied by the selected forecast source.</p>
+    </dialog>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyXNV1lvTlZBo=" crossorigin=""></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script type="module" src="js/main.js?v=20261225-radarfix"></script>
+    <script type="module" src="js/main.js?v=20261225-redesign-3"></script>
   </body>
 </html>
