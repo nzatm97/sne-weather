@@ -2,7 +2,8 @@ export const CONFIG = {
     defaultLocation: { name: 'Hartford, CT', lat: 41.7658, lon: -72.6734 },
     map: {
       initialZoom: 7,
-      radarBounds: [[36.2, -83.5], [47.9, -64.0]],
+      // Contiguous United States extent used by the dedicated MRMS viewer.
+      radarBounds: [[24.396308, -124.848974], [49.384358, -66.885444]],
       radarImageWidth: 1400,
       maxRadarFrames: 20,
       radarOpacity: 0.72,

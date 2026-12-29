@@ -7,10 +7,6 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function boundsKey(bounds) {
-  return bounds.flat().map((value) => Number(value).toFixed(3)).join(',');
-}
-
 function toMercatorX(lon) {
   return (Number(lon) * 20037508.34) / 180;
 }
@@ -66,7 +62,7 @@ async function fetchJson(url, options = {}) {
   }
 }
 
-function normalizeFeatures(features, bounds, width) {
+function normalizeFeatures(features) {
   const byTime = new Map();
   const retrievedAt = Date.now();
   (features || []).forEach((feature) => {
@@ -92,10 +88,16 @@ function normalizeFeatures(features, bounds, width) {
       ...frame,
       provider: 'NOAA/NWS MRMS',
       product: 'Composite reflectivity',
-      imageUrl: buildImageUrl(frame.time * 1000, bounds, width),
-      retrievedAt,
-      bounds
+      retrievedAt
     }));
+}
+
+function frameImages(frames, bounds, width) {
+  return frames.map((frame) => ({
+    ...frame,
+    imageUrl: buildImageUrl(frame.time * 1000, bounds, width),
+    bounds
+  }));
 }
 
 export function formatRadarTimestamp(rawTime) {
@@ -126,9 +128,8 @@ export async function fetchRadarFrames(options = {}) {
     bounds = CONFIG.map.radarBounds,
     width = CONFIG.map.radarImageWidth
   } = options;
-  const cacheKey = `frames:${boundsKey(bounds)}:${Math.round(Number(width) || CONFIG.map.radarImageWidth)}`;
-  const cached = !force ? getCached('radar', cacheKey, CONFIG.cacheTtlMs.radar) : null;
-  if (cached) return cached;
+  const cached = !force ? getCached('radar', 'mrms-metadata', CONFIG.cacheTtlMs.radar) : null;
+  if (cached) return frameImages(cached, bounds, width);
 
   const params = new URLSearchParams({
     where: '1=1',
@@ -139,10 +140,10 @@ export async function fetchRadarFrames(options = {}) {
     f: 'json'
   });
   const data = await fetchJson(`${CONFIG.endpoints.radarQuery}?${params.toString()}`);
-  const frames = normalizeFeatures(data.features, bounds, width);
+  const frames = normalizeFeatures(data.features);
   if (frames.length < 2) throw new Error('NOAA radar returned fewer than two usable observation frames.');
 
-  setCached('radar', cacheKey, frames);
+  setCached('radar', 'mrms-metadata', frames);
   console.info('[radar] NOAA MRMS frames loaded', { count: frames.length, first: frames[0].time, last: frames.at(-1).time });
-  return frames;
+  return frameImages(frames, bounds, width);
 }

@@ -1,9 +1,14 @@
 import { CONFIG } from '../config.js';
-import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261225-snezweather-6';
+import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-science-2';
 import { CanvasRadarLayerManager } from './canvasRadarLayerManager.js?v=20261229-science-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
+  conus: {
+    label: 'Lower 48',
+    bounds: CONFIG.map.radarBounds,
+    alertsArea: null
+  },
   'southern-new-england': {
     label: 'Southern New England',
     bounds: [[40.15, -74.55], [43.15, -69.15]],
@@ -46,7 +51,11 @@ let radarManager = null;
 let radarController = null;
 let frames = [];
 let refreshTimer = null;
-let activeRegion = 'southern-new-england';
+let viewportRefreshTimer = null;
+let viewportRefreshToken = 0;
+let lastImageBounds = null;
+let isLoadingRadar = false;
+let activeRegion = 'conus';
 let loadingToken = 0;
 
 function escapeHtml(value = '') {
@@ -97,7 +106,10 @@ function updateFrameReadout(index) {
 
 async function fetchAlerts(region) {
   try {
-    const response = await fetch(`https://api.weather.gov/alerts/active?area=${encodeURIComponent(region.alertsArea)}`, { headers: { Accept: 'application/geo+json, application/json' } });
+    const endpoint = region.alertsArea
+      ? `https://api.weather.gov/alerts/active?area=${encodeURIComponent(region.alertsArea)}`
+      : 'https://api.weather.gov/alerts/active';
+    const response = await fetch(endpoint, { headers: { Accept: 'application/geo+json, application/json' } });
     if (!response.ok) throw new Error(`NWS alerts request failed (${response.status})`);
     const data = await response.json();
     alertLayer.clearLayers();
@@ -110,14 +122,59 @@ async function fetchAlerts(region) {
   }
 }
 
+function boundsArray(bounds) {
+  return [[bounds.getSouth(), bounds.getWest()], [bounds.getNorth(), bounds.getEast()]];
+}
+
+function viewportBounds() {
+  if (!radarMap) return CONFIG.map.radarBounds;
+  const view = radarMap.getBounds();
+  const [[south, west], [north, east]] = CONFIG.map.radarBounds;
+  const bounded = [[
+    Math.max(south, view.getSouth()),
+    Math.max(west, view.getWest())
+  ], [
+    Math.min(north, view.getNorth()),
+    Math.min(east, view.getEast())
+  ]];
+  return bounded[0][0] < bounded[1][0] && bounded[0][1] < bounded[1][1]
+    ? bounded
+    : CONFIG.map.radarBounds;
+}
+
+function shouldRefreshViewport(bounds) {
+  if (!lastImageBounds) return true;
+  const [[south, west], [north, east]] = bounds;
+  const [[oldSouth, oldWest], [oldNorth, oldEast]] = lastImageBounds;
+  const height = Math.max(oldNorth - oldSouth, .1);
+  const width = Math.max(oldEast - oldWest, .1);
+  const centerShift = Math.max(
+    Math.abs(((south + north) / 2) - ((oldSouth + oldNorth) / 2)) / height,
+    Math.abs(((west + east) / 2) - ((oldWest + oldEast) / 2)) / width
+  );
+  const scaleChange = Math.max(
+    Math.abs((north - south) / height - 1),
+    Math.abs((east - west) / width - 1)
+  );
+  return centerShift > .22 || scaleChange > .2;
+}
+
 function ensureMap() {
   if (radarMap) return true;
   if (!elements.map || typeof L === 'undefined') {
     setStatus('Leaflet could not be loaded, so radar is unavailable.', true);
     return false;
   }
-  radarMap = L.map(elements.map, { zoomControl: true, minZoom: 4, maxZoom: 10, preferCanvas: true });
+  radarMap = L.map(elements.map, {
+    zoomControl: true,
+    minZoom: 4,
+    maxZoom: 10,
+    maxBounds: L.latLngBounds(CONFIG.map.radarBounds),
+    maxBoundsViscosity: .85,
+    preferCanvas: true
+  });
   L.tileLayer(CONFIG.map.darkTiles, { maxZoom: 19, attribution: CONFIG.map.attribution }).addTo(radarMap);
+  radarMap.on('moveend', scheduleViewportRefresh);
   alertLayer = L.geoJSON([], {
     style: (feature) => {
       const color = alertColor(feature.properties?.severity);
@@ -133,7 +190,7 @@ function fitMapToRegion(region) {
   if (!radarMap || !region?.bounds) return;
   radarMap.fitBounds(region.bounds, {
     padding: [20, 20],
-    maxZoom: activeRegion === 'southern-new-england' ? 8 : 6
+    maxZoom: activeRegion === 'southern-new-england' ? 8 : activeRegion === 'northeast' ? 6 : 5
   });
 }
 
@@ -142,23 +199,26 @@ function imageWidth() {
   return Math.min(1600, Math.max(900, Math.round(width * Math.min(window.devicePixelRatio || 1, 1.5))));
 }
 
-async function loadRadar({ force = false, preserveTime = false } = {}) {
+async function loadRadar({ force = false, preserveTime = false, fit = false } = {}) {
   if (!ensureMap()) return;
   const token = ++loadingToken;
   const region = REGIONS[activeRegion];
-  fitMapToRegion(region);
+  if (fit) fitMapToRegion(region);
+  const imageBounds = fit ? region.bounds : viewportBounds();
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
+  isLoadingRadar = true;
   setStatus(`Loading ${region.label} NOAA MRMS radar…`);
   elements.dataStatus.textContent = 'Requesting observation metadata…';
 
   try {
     const [nextFrames, alertCount] = await Promise.all([
-      fetchRadarFrames({ force, bounds: region.bounds, width: imageWidth() }),
+      fetchRadarFrames({ force, bounds: imageBounds, width: imageWidth() }),
       fetchAlerts(region)
     ]);
     if (token !== loadingToken) return;
     frames = nextFrames;
+    lastImageBounds = imageBounds;
     elements.title.textContent = region.label;
     elements.range.max = String(frames.length - 1);
     const previousIndex = previousTime ? frameIndexForTime(previousTime) : -1;
@@ -195,12 +255,45 @@ async function loadRadar({ force = false, preserveTime = false } = {}) {
     if (token !== loadingToken) return;
     setStatus(`Radar unavailable: ${error.message}`, true);
     elements.dataStatus.textContent = 'The previous radar frame, if present, remains on screen.';
+  } finally {
+    if (token === loadingToken) isLoadingRadar = false;
   }
+}
+
+async function refreshViewportRadar() {
+  if (isLoadingRadar || !radarMap || !radarManager || !frames.length) return;
+  const imageBounds = viewportBounds();
+  if (!shouldRefreshViewport(imageBounds)) return;
+  const token = ++viewportRefreshToken;
+  const previousTime = frames[Number(elements.range.value)]?.time;
+  elements.dataStatus.textContent = 'Updating MRMS detail for the current map view…';
+  try {
+    const nextFrames = await fetchRadarFrames({ bounds: imageBounds, width: imageWidth() });
+    if (token !== viewportRefreshToken) return;
+    frames = nextFrames;
+    lastImageBounds = imageBounds;
+    radarManager.setFrames(frames);
+    const previousIndex = previousTime ? frameIndexForTime(previousTime) : -1;
+    const targetIndex = previousIndex >= 0 ? previousIndex : frames.length - 1;
+    const readyIndex = await radarManager.setFrame(targetIndex, { animate: false });
+    if (readyIndex === null) throw new Error('The zoomed MRMS image could not be rendered.');
+    radarController.currentIndex = targetIndex;
+    elements.range.max = String(frames.length - 1);
+    updateFrameReadout(targetIndex);
+    elements.dataStatus.textContent = 'Fresh MRMS detail loaded for the current map view';
+  } catch (error) {
+    if (token === viewportRefreshToken) elements.dataStatus.textContent = `Radar detail update unavailable (${error.message})`;
+  }
+}
+
+function scheduleViewportRefresh() {
+  window.clearTimeout(viewportRefreshTimer);
+  viewportRefreshTimer = window.setTimeout(() => refreshViewportRadar(), 700);
 }
 
 elements.region.addEventListener('change', () => {
   activeRegion = elements.region.value;
-  loadRadar({ force: true });
+  loadRadar({ force: true, fit: true });
 });
 elements.prev.addEventListener('click', async () => { radarController?.pause(); await radarController?.step(-1); });
 elements.next.addEventListener('click', async () => { radarController?.pause(); await radarController?.step(1); });
@@ -226,8 +319,11 @@ document.addEventListener('fullscreenchange', () => {
   elements.fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
   window.setTimeout(() => radarMap?.invalidateSize(), 80);
 });
-window.addEventListener('resize', () => radarMap?.invalidateSize());
+window.addEventListener('resize', () => {
+  radarMap?.invalidateSize();
+  scheduleViewportRefresh();
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) radarController?.pause(); });
 
 refreshTimer = window.setInterval(() => loadRadar({ force: true, preserveTime: true }), 5 * 60 * 1000);
-loadRadar();
+loadRadar({ fit: true });

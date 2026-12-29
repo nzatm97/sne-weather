@@ -9,6 +9,8 @@ The static Model Lab has two deliberately separate paths:
 
 The live browser path is an operational model-field visualization, but it is not a claim that the browser downloaded the original GRIB2 file. Open-Meteo returns model-derived values at the requested coordinates and documents that some fields are interpolated or model-dependent. The interface says this plainly in its source note.
 
+The grid loader intentionally trades a little spatial density for reliability in a public browser. Northeast fields use a 1° grid and Southern New England uses a 0.5° grid, keeping each normal field load within one compact multi-location request. A new model or product selection cancels the prior load, and completed fields are cached in memory for fifteen minutes. This avoids a burst of parallel requests when a visitor changes controls and gives the viewer a clear rate-limit message if the public endpoint is temporarily unavailable.
+
 ## Local GRIB2 product pipeline
 
 `tools/build_scientific_products.py` is a local-only Level-1/Level-2 bridge. Given a locally available GRIB2 file and the scientific Python stack, it renders:
@@ -23,6 +25,6 @@ The supplied WRF notebooks informed the map styling and field selection: geograp
 
 ## Radar rendering boundary
 
-Radar now keeps the NOAA/NWS MRMS image frames in a mounted Canvas compositor. Frames are preloaded, cached, and cross-faded in place, so animation does not recreate Leaflet image layers. This improves the current no-key national mosaic path without changing the source image or inventing radar values.
+Radar now keeps the NOAA/NWS MRMS image frames in a mounted Canvas compositor. The dedicated viewer starts at a Lower 48 extent, with Northeast and Southern New England quick-zoom presets. After a substantial pan or zoom, it requests the same MRMS time frames for the current viewport so a national overview does not become unnecessarily blurry when the user drills into a local storm. Frames are preloaded, cached, and cross-faded in place, so animation does not recreate Leaflet image layers.
 
 Native station Level-II products (base reflectivity, radial velocity, CC/ZDR, differential phase, tilt selection, and gate interrogation) remain a separate WASM decoder phase. The open-source NEXRAD Workbench and `nexrad` projects demonstrate the right architecture: worker-side download/decode, retained sweep data, IndexedDB caching, and GPU/WebGL rendering. Integrating that Rust/WASM engine requires a dedicated build artifact and a larger review than a JavaScript layer swap, so the current UI labels those products as the next engine phase instead of exposing nonfunctional controls.

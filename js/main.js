@@ -3,7 +3,7 @@ import { forecastForLocation, nwsAlertsByPoint } from './api.js';
 import { WeatherMap } from './map.js?v=20261229-science-1';
 import { renderMeteogram } from './chart.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
-import { fetchRadarFrames, formatRadarFrameLabel } from './radar/frameFetcher.js';
+import { fetchRadarFrames, formatRadarFrameLabel } from './radar/frameFetcher.js?v=20261229-science-2';
 import { CanvasRadarLayerManager } from './radar/canvasRadarLayerManager.js?v=20261229-science-1';
 import { RadarController } from './radar/radarController.js';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261229-science-1';
@@ -624,7 +624,7 @@ async function initRadar() {
       radarCanvas.setAttribute('aria-hidden', 'true');
       weatherMap.map.getContainer().append(radarCanvas);
     }
-    radarFrameSet = await fetchRadarFrames({ force: true });
+    radarFrameSet = await fetchRadarFrames({ force: true, bounds: radarPreviewBounds() });
     elements.radarFrameRange.max = String(radarFrameSet.length - 1);
     elements.radarFrameRange.value = String(radarFrameSet.length - 1);
     updateRadarTimestamp(radarFrameSet.length - 1);
@@ -669,12 +669,18 @@ async function initRadar() {
   }
 }
 
+function radarPreviewBounds() {
+  const bounds = weatherMap.map?.getBounds();
+  if (!bounds) return CONFIG.map.radarBounds;
+  return [[bounds.getSouth(), bounds.getWest()], [bounds.getNorth(), bounds.getEast()]];
+}
+
 async function refreshRadarFrames({ jumpLatest = false } = {}) {
   if (!radarManager) return;
 
   const previousIndex = Number(elements.radarFrameRange.value || 0);
   const previousTime = radarFrameSet[previousIndex]?.time;
-  const frames = await fetchRadarFrames({ force: true });
+  const frames = await fetchRadarFrames({ force: true, bounds: radarPreviewBounds() });
   if (!frames.length) return;
 
   radarFrameSet = frames;

@@ -3,17 +3,23 @@ import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-1';
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const NDFD_IMAGE_LAYERS = new Map([[0, 8], [3, 12], [6, 16], [9, 20], [12, 24], [15, 28], [18, 32], [21, 36], [24, 40]]);
+const GRID_BATCH_SIZE = 256;
+const GRID_REQUEST_GAP_MS = 350;
+const MODEL_FIELD_CACHE_TTL_MS = 15 * 60 * 1000;
+const modelFieldCache = new Map();
+let gridRequestTail = Promise.resolve();
+let nextGridRequestAt = 0;
 
 const REGIONS = {
   northeast: {
     label: 'Northeast U.S.',
     bounds: [[36.4, -82.5], [47.8, -64.2]],
-    gridStep: .5
+    gridStep: 1
   },
   'southern-new-england': {
     label: 'Southern New England',
     bounds: [[40.6, -74.2], [43.2, -69.7]],
-    gridStep: .25
+    gridStep: .5
   }
 };
 
@@ -163,18 +169,31 @@ function buildExportUrl(bounds, imageLayerId, width, height) {
   return `${NDFD_TEMP_SERVICE}?${params.toString()}`;
 }
 
-async function fetchJson(url) {
+async function fetchJson(url, { signal } = {}) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 25000);
+  const abortRequest = () => controller.abort();
+  if (signal) signal.addEventListener('abort', abortRequest, { once: true });
   try {
     const response = await fetch(url, { signal: controller.signal });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.reason || `Request failed (${response.status})`);
+    if (!response.ok) {
+      const reason = data.reason || data.message || `Request failed (${response.status})`;
+      const error = new Error(reason);
+      error.code = response.status === 429 || /limit reached|rate limit/i.test(reason) ? 'RATE_LIMIT' : 'REQUEST_FAILED';
+      throw error;
+    }
     return data;
   } catch (error) {
+    if (signal?.aborted) {
+      const cancelled = new Error('Model grid request cancelled.');
+      cancelled.name = 'AbortError';
+      throw cancelled;
+    }
     if (error.name === 'AbortError') throw new Error('Model grid request timed out.');
     throw error;
   } finally {
+    signal?.removeEventListener('abort', abortRequest);
     window.clearTimeout(timeout);
   }
 }
@@ -207,21 +226,69 @@ function requestUrl(model, fields, points) {
   return `${OPEN_METEO_ENDPOINT}?${params.toString()}`;
 }
 
-async function fetchGridData(model, field, grid) {
+function abortError() {
+  const error = new Error('Model grid request cancelled.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function waitWithSignal(duration, signal) {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, duration);
+    const cancel = () => {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+      reject(abortError());
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+function queueGridRequest(url, signal) {
+  const run = gridRequestTail.then(async () => {
+    if (signal?.aborted) throw abortError();
+    const wait = Math.max(0, nextGridRequestAt - Date.now());
+    if (wait) await waitWithSignal(wait, signal);
+    if (signal?.aborted) throw abortError();
+    nextGridRequestAt = Date.now() + GRID_REQUEST_GAP_MS;
+    return fetchJson(url, { signal });
+  });
+  gridRequestTail = run.catch(() => {});
+  return run;
+}
+
+function fieldCacheKey(model, field, grid) {
+  return `${model.id}|${field.label}|${grid.regionId}|${grid.rows}x${grid.columns}`;
+}
+
+function getCachedModelField(key) {
+  const entry = modelFieldCache.get(key);
+  if (!entry || Date.now() - entry.timestamp >= MODEL_FIELD_CACHE_TTL_MS) {
+    modelFieldCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedModelField(key, value) {
+  modelFieldCache.set(key, { value, timestamp: Date.now() });
+}
+
+async function fetchGridData(model, field, grid, signal, onProgress) {
   const fields = [...new Set([...(field.apiFields || []), ...(field.vector || []), field.heightField].filter(Boolean))];
   const batches = [];
-  for (let index = 0; index < grid.points.length; index += 64) batches.push(grid.points.slice(index, index + 64));
-  const results = new Array(batches.length);
-  let nextBatch = 0;
-  const worker = async () => {
-    while (nextBatch < batches.length) {
-      const index = nextBatch;
-      nextBatch += 1;
-      results[index] = responseLocations(await fetchJson(requestUrl(model, fields, batches[index])));
-    }
-  };
-  await Promise.all([...Array(Math.min(3, batches.length))].map(() => worker()));
-  const locations = results.flat();
+  for (let index = 0; index < grid.points.length; index += GRID_BATCH_SIZE) batches.push(grid.points.slice(index, index + GRID_BATCH_SIZE));
+  const locations = [];
+  for (let index = 0; index < batches.length; index += 1) {
+    if (signal?.aborted) throw abortError();
+    onProgress?.(index + 1, batches.length);
+    const data = await queueGridRequest(requestUrl(model, fields, batches[index]), signal);
+    locations.push(...responseLocations(data));
+  }
   if (locations.length < Math.max(2, grid.points.length * .75)) {
     throw new Error(`The provider returned ${locations.length} of ${grid.points.length} requested grid points.`);
   }
@@ -488,6 +555,7 @@ export function createModelViewer({
   let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
   let currentProduct = 'temperature';
   let requestToken = 0;
+  let activeRequestController = null;
   let fieldDataKey = '';
   let fieldData = null;
 
@@ -564,25 +632,50 @@ export function createModelViewer({
       return;
     }
     const token = ++requestToken;
+    activeRequestController?.abort();
+    const controller = new AbortController();
+    activeRequestController = controller;
     const grid = createGrid(currentRegion, currentModel);
+    const cacheKey = fieldCacheKey(model, field, grid);
+    const cached = getCachedModelField(cacheKey);
     if (grid.regionId !== currentRegion) map.fitBounds(grid.region.bounds);
     updateTitle();
     clearLayers();
-    statusElement.textContent = `Loading ${model.label} ${field.label} on a ${grid.points.length}-point field…`;
+    if (cached) {
+      fieldDataKey = dataKey;
+      fieldData = { grid, locations: cached };
+      renderModelField(grid, cached, field, model, currentHour);
+      if (activeRequestController === controller) activeRequestController = null;
+      return;
+    }
+    statusElement.textContent = `Loading ${model.label} ${field.label} on a ${grid.points.length}-point field (one request at a time)…`;
     try {
-      const locations = await fetchGridData(model, field, grid);
-      if (token !== requestToken) return;
+      const locations = await fetchGridData(model, field, grid, controller.signal, (batch, total) => {
+        if (token === requestToken) statusElement.textContent = `Loading ${model.label} ${field.label} · request ${batch} of ${total}…`;
+      });
+      if (token !== requestToken || controller.signal.aborted) return;
+      setCachedModelField(cacheKey, locations);
       fieldDataKey = dataKey;
       fieldData = { grid, locations };
       renderModelField(grid, locations, field, model, currentHour);
     } catch (error) {
-      if (token !== requestToken) return;
-      statusElement.textContent = `${model.label} field unavailable: ${error.message}`;
+      if (token !== requestToken || controller.signal.aborted || error.name === 'AbortError') return;
+      const message = error.code === 'RATE_LIMIT'
+        ? 'Open-Meteo is rate-limiting this field. Please wait about a minute, then try again; the viewer now queues and caches requests.'
+        : `${model.label} field unavailable: ${error.message}`;
+      statusElement.textContent = message;
+    } finally {
+      if (activeRequestController === controller) activeRequestController = null;
     }
   }
 
   function updateField(hour = currentHour) {
-    return currentModel === 'ndfd' ? updateNdfd(hour) : updateModelField(hour);
+    if (currentModel === 'ndfd') {
+      activeRequestController?.abort();
+      activeRequestController = null;
+      return updateNdfd(hour);
+    }
+    return updateModelField(hour);
   }
 
   function scheduleNdfdUpdate() {
