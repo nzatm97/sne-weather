@@ -1,12 +1,12 @@
 import { CONFIG } from './config.js';
 import { forecastForLocation, nwsAlertsByPoint } from './api.js';
-import { WeatherMap } from './map.js?v=20261225-snezweather-5';
+import { WeatherMap } from './map.js?v=20261229-science-1';
 import { renderMeteogram } from './chart.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { fetchRadarFrames, formatRadarFrameLabel } from './radar/frameFetcher.js';
-import { LeafletRadarLayerManager } from './radar/leafletRadarLayerManager.js';
+import { CanvasRadarLayerManager } from './radar/canvasRadarLayerManager.js?v=20261229-science-1';
 import { RadarController } from './radar/radarController.js';
-import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261225-snezweather-5';
+import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 
@@ -86,6 +86,7 @@ let locationRequestId = 0;
 
 let radarFrameSet = [];
 let radarManager;
+let radarCanvas;
 let radarController;
 let radarRefreshTimer = null;
 let etDateWatcher = null;
@@ -617,12 +618,18 @@ async function initRadar() {
   }
 
   try {
+    if (!radarCanvas) {
+      radarCanvas = document.createElement('canvas');
+      radarCanvas.className = 'radar-canvas-layer';
+      radarCanvas.setAttribute('aria-hidden', 'true');
+      weatherMap.map.getContainer().append(radarCanvas);
+    }
     radarFrameSet = await fetchRadarFrames({ force: true });
     elements.radarFrameRange.max = String(radarFrameSet.length - 1);
     elements.radarFrameRange.value = String(radarFrameSet.length - 1);
     updateRadarTimestamp(radarFrameSet.length - 1);
 
-    radarManager = new LeafletRadarLayerManager(weatherMap.map, {
+    radarManager = new CanvasRadarLayerManager(weatherMap.map, radarCanvas, {
       opacity: Number(elements.radarOpacity.value),
       maxCachedFrames: CONFIG.map.radarCacheSize,
       prefetchAhead: CONFIG.map.radarPrefetchAhead,

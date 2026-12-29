@@ -1,145 +1,84 @@
-import { MODEL_CATALOG, getModelCatalogEntry } from './forecast/modelCatalog.js?v=20261225-snezweather-6';
+import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-1';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
-const NDFD_IMAGE_LAYERS = new Map([
-  [0, 8],
-  [3, 12],
-  [6, 16],
-  [9, 20],
-  [12, 24],
-  [15, 28],
-  [18, 32],
-  [21, 36],
-  [24, 40]
-]);
+const NDFD_IMAGE_LAYERS = new Map([[0, 8], [3, 12], [6, 16], [9, 20], [12, 24], [15, 28], [18, 32], [21, 36], [24, 40]]);
 
 const REGIONS = {
   northeast: {
     label: 'Northeast U.S.',
     bounds: [[36.4, -82.5], [47.8, -64.2]],
-    rows: 12,
-    columns: 16
+    gridStep: .5
   },
   'southern-new-england': {
     label: 'Southern New England',
     bounds: [[40.6, -74.2], [43.2, -69.7]],
-    rows: 10,
-    columns: 14
+    gridStep: .25
   }
 };
 
 const FIELD_CONFIG = {
   temperature: {
-    label: '2 m temperature',
-    unit: '°F',
-    apiField: 'temperature_2m',
-    range: [-10, 80],
-    decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+    label: '2 m temperature', unit: '°F', apiFields: ['temperature_2m'], range: [-10, 80], decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10, vector: ['wind_speed_10m', 'wind_direction_10m']
   },
   apparentTemp: {
-    label: 'Feels like',
-    unit: '°F',
-    apiField: 'apparent_temperature',
-    range: [-15, 80],
-    decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+    label: 'Feels like', unit: '°F', apiFields: ['apparent_temperature'], range: [-15, 80], decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10
   },
   dewPoint: {
-    label: 'Dew point',
-    unit: '°F',
-    apiField: 'dew_point_2m',
-    range: [-20, 70],
-    decimals: 0,
-    colors: ['#35548d', '#68a9c4', '#f2f5f7', '#8fbc9f', '#64988a']
+    label: 'Dew point', unit: '°F', apiFields: ['dew_point_2m'], range: [-20, 70], decimals: 0,
+    colors: ['#35548d', '#68a9c4', '#f2f5f7', '#8fbc9f', '#64988a'], contourInterval: 10
   },
   windSpeedMph: {
-    label: 'Wind speed',
-    unit: 'mph',
-    apiField: 'wind_speed_10m',
-    range: [0, 50],
-    decimals: 0,
-    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750']
+    label: 'Wind speed', unit: 'mph', apiFields: ['wind_speed_10m'], range: [0, 50], decimals: 0,
+    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10, vector: ['wind_speed_10m', 'wind_direction_10m']
   },
   windGustMph: {
-    label: 'Wind gusts',
-    unit: 'mph',
-    apiField: 'wind_gusts_10m',
-    range: [0, 70],
-    decimals: 0,
-    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750']
+    label: 'Wind gusts', unit: 'mph', apiFields: ['wind_gusts_10m'], range: [0, 70], decimals: 0,
+    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10
   },
   pressureMsl: {
-    label: 'Sea-level pressure',
-    unit: 'hPa',
-    apiField: 'pressure_msl',
-    range: [980, 1045],
-    decimals: 0,
-    colors: ['#6c4a9e', '#5398c6', '#f2f5f7', '#e3b878', '#c85c4b']
+    label: 'Mean sea-level pressure', unit: 'hPa', apiFields: ['pressure_msl'], range: [980, 1045], decimals: 0,
+    colors: ['#6c4a9e', '#5398c6', '#f2f5f7', '#e3b878', '#c85c4b'], contourInterval: 4, vector: ['wind_speed_10m', 'wind_direction_10m']
   },
   precipAmountIn: {
-    label: 'Hourly precipitation',
-    unit: 'in',
-    apiField: 'precipitation',
-    range: [0, .5],
-    decimals: 2,
-    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#d46750']
+    label: 'Hourly precipitation', unit: 'in', apiFields: ['precipitation'], range: [0, .5], decimals: 2,
+    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#d46750'], contourInterval: .1
   },
   snowAmountIn: {
-    label: 'Snowfall',
-    unit: 'in',
-    apiField: 'snowfall',
-    range: [0, 2],
-    decimals: 2,
-    colors: ['#1b2b3e', '#71b5d5', '#f2f5f7', '#a98cdb', '#ffffff']
+    label: 'Snowfall', unit: 'in', apiFields: ['snowfall'], range: [0, 2], decimals: 2,
+    colors: ['#1b2b3e', '#71b5d5', '#f2f5f7', '#a98cdb', '#ffffff'], contourInterval: .25
   },
   temperature500hPa: {
-    label: '500-hPa temperature',
-    unit: '°F',
-    apiField: 'temperature_500hPa',
-    range: [-70, 50],
-    decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+    label: '500-hPa temperature', unit: '°F', apiFields: ['temperature_500hPa', 'geopotential_height_500hPa'], range: [-70, 50], decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10, heightField: 'geopotential_height_500hPa', vector: ['wind_speed_500hPa', 'wind_direction_500hPa']
   },
   height500hPa: {
-    label: '500-hPa geopotential height',
-    unit: 'm',
-    apiField: 'geopotential_height_500hPa',
-    range: [4800, 6000],
-    decimals: 0,
-    colors: ['#35548d', '#68a9c4', '#f2f5f7', '#e3b878', '#d46750']
+    label: '500-hPa geopotential height', unit: 'm', apiFields: ['geopotential_height_500hPa'], range: [4800, 6000], decimals: 0,
+    colors: ['#35548d', '#68a9c4', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 60, vector: ['wind_speed_500hPa', 'wind_direction_500hPa']
   },
   temperature850hPa: {
-    label: '850-hPa temperature',
-    unit: '°F',
-    apiField: 'temperature_850hPa',
-    range: [-10, 80],
-    decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750']
+    label: '850-hPa temperature', unit: '°F', apiFields: ['temperature_850hPa', 'geopotential_height_850hPa'], range: [-10, 80], decimals: 0,
+    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 5, heightField: 'geopotential_height_850hPa', vector: ['wind_speed_850hPa', 'wind_direction_850hPa']
   },
   windSpeed300hPa: {
-    label: '300-hPa wind speed',
-    unit: 'mph',
-    apiField: 'wind_speed_300hPa',
-    range: [0, 180],
-    decimals: 0,
-    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750']
+    label: '300-hPa wind speed', unit: 'mph', apiFields: ['wind_speed_300hPa', 'geopotential_height_300hPa'], range: [0, 180], decimals: 0,
+    colors: ['#183b5c', '#5398c6', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 30, heightField: 'geopotential_height_300hPa', vector: ['wind_speed_300hPa', 'wind_direction_300hPa']
+  },
+  humidity700hPa: {
+    label: '700-hPa relative humidity', unit: '%', apiFields: ['relative_humidity_700hPa', 'geopotential_height_700hPa'], range: [0, 100], decimals: 0,
+    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#f2f5f7'], contourInterval: 10, heightField: 'geopotential_height_700hPa', vector: ['wind_speed_700hPa', 'wind_direction_700hPa']
   },
   cape: {
-    label: 'Surface CAPE',
-    unit: 'J/kg',
-    apiField: 'cape',
-    range: [0, 4000],
-    decimals: 0,
-    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#d46750']
+    label: 'Surface CAPE', unit: 'J/kg', apiFields: ['cape'], range: [0, 4000], decimals: 0,
+    colors: ['#1b2b3e', '#5398c6', '#64988a', '#e3b878', '#d46750'], contourInterval: 500
   }
 };
 
 const SUPPORTED_MAP_MODELS = [
   { id: 'ndfd', label: 'NWS / NDFD', kind: 'official', apiModel: null },
-  ...MODEL_CATALOG
-    .filter((model) => model.status === 'supported' && model.mapModel)
+  ...MODEL_CATALOG.filter((model) => model.status === 'supported' && model.mapModel)
     .map((model) => ({ id: model.id, label: model.label, kind: 'open-meteo', apiModel: model.mapModel }))
 ];
 
@@ -148,27 +87,9 @@ function selectedLocation() {
     const value = JSON.parse(localStorage.getItem('sne-active-location') || 'null');
     if (value && Number.isFinite(Number(value.lat)) && Number.isFinite(Number(value.lon))) return value;
   } catch {
-    // Use the default map view when the saved location is malformed.
+    // Fall through to the configured default.
   }
   return { name: 'Hartford, CT', lat: 41.7658, lon: -72.6734 };
-}
-
-function buildExportUrl(bounds, imageLayerId, width, height) {
-  const southWest = bounds.getSouthWest();
-  const northEast = bounds.getNorthEast();
-  const params = new URLSearchParams({
-    bbox: `${southWest.lng},${southWest.lat},${northEast.lng},${northEast.lat}`,
-    bboxSR: '4326',
-    imageSR: '4326',
-    size: `${Math.max(640, Math.min(width, 1600))},${Math.max(320, Math.min(height, 1000))}`,
-    imageDpi: '96',
-    format: 'png32',
-    transparent: 'true',
-    layers: `show:${imageLayerId}`,
-    time: `${Date.now()}`,
-    f: 'image'
-  });
-  return `${NDFD_TEMP_SERVICE}?${params.toString()}`;
 }
 
 function clamp(value, min, max) {
@@ -196,9 +117,17 @@ function colorFor(value, field) {
   return rgbToHex(start.map((component, idx) => component + ((end[idx] - component) * mix)));
 }
 
+function colorRgbFor(value, field) {
+  return hexToRgb(colorFor(value, field));
+}
+
 function formatValue(value, field) {
-  if (!Number.isFinite(Number(value))) return 'Unavailable';
-  return `${Number(value).toFixed(field.decimals)} ${field.unit}`;
+  if (!Number.isFinite(value)) return 'Unavailable';
+  return `${value.toFixed(field.decimals)} ${field.unit}`;
+}
+
+function modelLabel(modelId) {
+  return SUPPORTED_MAP_MODELS.find((model) => model.id === modelId)?.label || modelId;
 }
 
 function createGrid(regionId, modelId = '') {
@@ -207,31 +136,66 @@ function createGrid(regionId, modelId = '') {
     : regionId;
   const region = REGIONS[constrainedRegion] || REGIONS.northeast;
   const [[south, west], [north, east]] = region.bounds;
-  const latStep = (north - south) / region.rows;
-  const lonStep = (east - west) / region.columns;
+  const rows = Math.round((north - south) / region.gridStep) + 1;
+  const columns = Math.round((east - west) / region.gridStep) + 1;
   const points = [];
-  const cells = [];
-
-  for (let row = 0; row < region.rows; row += 1) {
-    for (let column = 0; column < region.columns; column += 1) {
-      const cellSouth = south + (row * latStep);
-      const cellNorth = cellSouth + latStep;
-      const cellWest = west + (column * lonStep);
-      const cellEast = cellWest + lonStep;
-      points.push({ lat: (cellSouth + cellNorth) / 2, lon: (cellWest + cellEast) / 2 });
-      cells.push({ bounds: [[cellSouth, cellWest], [cellNorth, cellEast]] });
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      points.push({
+        lat: south + (row * (north - south) / (rows - 1)),
+        lon: west + (column * (east - west) / (columns - 1))
+      });
     }
   }
-
-  return { region, regionId: constrainedRegion, points, cells };
+  return { region, regionId: constrainedRegion, points, rows, columns };
 }
 
-function buildGridUrl(modelId, field, grid) {
+function buildExportUrl(bounds, imageLayerId, width, height) {
+  const southWest = bounds.getSouthWest();
+  const northEast = bounds.getNorthEast();
   const params = new URLSearchParams({
-    latitude: grid.points.map((point) => point.lat.toFixed(4)).join(','),
-    longitude: grid.points.map((point) => point.lon.toFixed(4)).join(','),
-    models: modelId,
-    hourly: field.apiField,
+    bbox: `${southWest.lng},${southWest.lat},${northEast.lng},${northEast.lat}`,
+    bboxSR: '4326', imageSR: '4326',
+    size: `${Math.max(640, Math.min(width, 1600))},${Math.max(320, Math.min(height, 1000))}`,
+    imageDpi: '96', format: 'png32', transparent: 'true', layers: `show:${imageLayerId}`,
+    time: `${Date.now()}`, f: 'image'
+  });
+  return `${NDFD_TEMP_SERVICE}?${params.toString()}`;
+}
+
+async function fetchJson(url) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.reason || `Request failed (${response.status})`);
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('Model grid request timed out.');
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+function responseLocations(data) {
+  return Array.isArray(data) ? data : [data];
+}
+
+function valueAtHour(location, fieldName, hour) {
+  const values = location?.hourly?.[fieldName] || [];
+  const index = clamp(Math.round(Number(hour)), 0, Math.max(values.length - 1, 0));
+  const value = Number(values[index]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function requestUrl(model, fields, points) {
+  const params = new URLSearchParams({
+    latitude: points.map((point) => point.lat.toFixed(4)).join(','),
+    longitude: points.map((point) => point.lon.toFixed(4)).join(','),
+    models: model.apiModel,
+    hourly: fields.join(','),
     forecast_hours: '25',
     timezone: 'America/New_York',
     timeformat: 'unixtime',
@@ -243,18 +207,259 @@ function buildGridUrl(modelId, field, grid) {
   return `${OPEN_METEO_ENDPOINT}?${params.toString()}`;
 }
 
-function responseLocations(data) {
-  return Array.isArray(data) ? data : [data];
+async function fetchGridData(model, field, grid) {
+  const fields = [...new Set([...(field.apiFields || []), ...(field.vector || []), field.heightField].filter(Boolean))];
+  const batches = [];
+  for (let index = 0; index < grid.points.length; index += 64) batches.push(grid.points.slice(index, index + 64));
+  const results = new Array(batches.length);
+  let nextBatch = 0;
+  const worker = async () => {
+    while (nextBatch < batches.length) {
+      const index = nextBatch;
+      nextBatch += 1;
+      results[index] = responseLocations(await fetchJson(requestUrl(model, fields, batches[index])));
+    }
+  };
+  await Promise.all([...Array(Math.min(3, batches.length))].map(() => worker()));
+  const locations = results.flat();
+  if (locations.length < Math.max(2, grid.points.length * .75)) {
+    throw new Error(`The provider returned ${locations.length} of ${grid.points.length} requested grid points.`);
+  }
+  return locations;
 }
 
-function valueAtHour(location, field, hour) {
-  const values = location?.hourly?.[field.apiField] || [];
-  const index = clamp(Math.round(Number(hour)), 0, Math.max(values.length - 1, 0));
-  return Number(values[index]);
-}
+class ScientificCanvasRenderer {
+  constructor(map) {
+    this.map = map;
+    this.pane = map.createPane('scienceCanvasPane');
+    this.pane.style.zIndex = '350';
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'model-science-canvas';
+    this.canvas.setAttribute('aria-hidden', 'true');
+    this.pane.append(this.canvas);
+    this.context = this.canvas.getContext('2d', { alpha: true });
+    this.data = null;
+    this.opacity = .82;
+    this.drawQueued = false;
+  }
 
-function modelLabel(modelId) {
-  return SUPPORTED_MAP_MODELS.find((model) => model.id === modelId)?.label || modelId;
+  setData(grid, locations, field, hour) {
+    this.data = { grid, locations, field, hour: Number(hour) };
+    this.draw();
+  }
+
+  setHour(hour) {
+    if (!this.data) return;
+    this.data.hour = Number(hour);
+    this.draw();
+  }
+
+  setOpacity(value) {
+    this.opacity = clamp(Number(value), 0, 1);
+    this.draw();
+  }
+
+  clear() {
+    this.data = null;
+    if (this.context) this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  queueDraw() {
+    if (this.drawQueued) return;
+    this.drawQueued = true;
+    requestAnimationFrame(() => {
+      this.drawQueued = false;
+      this.draw();
+    });
+  }
+
+  valueAt(index, fieldName = this.data?.field?.apiFields?.[0]) {
+    if (!this.data) return null;
+    return valueAtHour(this.data.locations[index], fieldName, this.data.hour);
+  }
+
+  gridValue(x, y) {
+    const { grid } = this.data;
+    const clampedX = clamp(x, 0, grid.columns - 1);
+    const clampedY = clamp(y, 0, grid.rows - 1);
+    const x0 = Math.floor(clampedX);
+    const y0 = Math.floor(clampedY);
+    const x1 = Math.min(grid.columns - 1, x0 + 1);
+    const y1 = Math.min(grid.rows - 1, y0 + 1);
+    const tx = clampedX - x0;
+    const ty = clampedY - y0;
+    const v00 = this.valueAt((y0 * grid.columns) + x0);
+    const v10 = this.valueAt((y0 * grid.columns) + x1);
+    const v01 = this.valueAt((y1 * grid.columns) + x0);
+    const v11 = this.valueAt((y1 * grid.columns) + x1);
+    const values = [v00, v10, v01, v11];
+    if (values.some((value) => !Number.isFinite(value))) return null;
+    const top = v00 + ((v10 - v00) * tx);
+    const bottom = v01 + ((v11 - v01) * tx);
+    return top + ((bottom - top) * ty);
+  }
+
+  resize() {
+    this.draw();
+  }
+
+  draw() {
+    if (!this.context || !this.data) return;
+    const { grid, field } = this.data;
+    const size = this.map.getSize();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(size.x * ratio));
+    const height = Math.max(1, Math.round(size.y * ratio));
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+      this.canvas.style.width = `${size.x}px`;
+      this.canvas.style.height = `${size.y}px`;
+    }
+    this.context.clearRect(0, 0, width, height);
+    const [[south, west], [north, east]] = grid.region.bounds;
+    const topLeft = this.map.latLngToContainerPoint([north, west]);
+    const bottomRight = this.map.latLngToContainerPoint([south, east]);
+    const left = Math.min(topLeft.x, bottomRight.x);
+    const top = Math.min(topLeft.y, bottomRight.y);
+    const fieldWidth = Math.abs(bottomRight.x - topLeft.x);
+    const fieldHeight = Math.abs(bottomRight.y - topLeft.y);
+    if (fieldWidth < 1 || fieldHeight < 1) return;
+
+    const rasterWidth = Math.max(160, Math.min(520, Math.round(fieldWidth)));
+    const rasterHeight = Math.max(120, Math.min(360, Math.round(fieldHeight)));
+    const raster = document.createElement('canvas');
+    raster.width = rasterWidth;
+    raster.height = rasterHeight;
+    const rasterContext = raster.getContext('2d');
+    const pixels = rasterContext.createImageData(rasterWidth, rasterHeight);
+    for (let y = 0; y < rasterHeight; y += 1) {
+      const gridY = ((rasterHeight - 1 - y) / (rasterHeight - 1)) * (grid.rows - 1);
+      for (let x = 0; x < rasterWidth; x += 1) {
+        const gridX = (x / (rasterWidth - 1)) * (grid.columns - 1);
+        const value = this.gridValue(gridX, gridY);
+        const offset = ((y * rasterWidth) + x) * 4;
+        if (!Number.isFinite(value)) {
+          pixels.data[offset + 3] = 0;
+          continue;
+        }
+        const [red, green, blue] = colorRgbFor(value, field);
+        pixels.data[offset] = red;
+        pixels.data[offset + 1] = green;
+        pixels.data[offset + 2] = blue;
+        pixels.data[offset + 3] = 224;
+      }
+    }
+    rasterContext.putImageData(pixels, 0, 0);
+    this.context.globalAlpha = this.opacity;
+    this.context.imageSmoothingEnabled = true;
+    this.context.drawImage(raster, left * ratio, top * ratio, fieldWidth * ratio, fieldHeight * ratio);
+    this.context.globalAlpha = 1;
+    this.drawContours(grid, field, ratio);
+    this.drawVectors(grid, field, ratio);
+  }
+
+  project(lat, lon) {
+    const point = this.map.latLngToContainerPoint([lat, lon]);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    return { x: point.x * ratio, y: point.y * ratio };
+  }
+
+  drawContours(grid, field, ratio) {
+    if (!field.contourInterval) return;
+    const values = grid.points.map((_, index) => this.valueAt(index));
+    const finite = values.filter(Number.isFinite);
+    if (!finite.length) return;
+    const low = Math.floor(Math.min(...finite) / field.contourInterval) * field.contourInterval;
+    const high = Math.ceil(Math.max(...finite) / field.contourInterval) * field.contourInterval;
+    this.context.save();
+    this.context.strokeStyle = 'rgba(16, 28, 43, .62)';
+    this.context.fillStyle = 'rgba(242, 245, 247, .9)';
+    this.context.lineWidth = Math.max(1, ratio);
+    this.context.font = `${Math.max(10, Math.round(11 * ratio))}px Manrope, sans-serif`;
+    let labelCount = 0;
+    for (let threshold = low; threshold <= high && threshold <= field.range[1] + field.contourInterval; threshold += field.contourInterval) {
+      for (let row = 0; row < grid.rows - 1; row += 1) {
+        for (let column = 0; column < grid.columns - 1; column += 1) {
+          const index = (row * grid.columns) + column;
+          const corners = [values[index], values[index + 1], values[index + grid.columns + 1], values[index + grid.columns]];
+          if (corners.some((value) => !Number.isFinite(value))) continue;
+          const edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+          const points = [];
+          edges.forEach(([a, b]) => {
+            const va = corners[a];
+            const vb = corners[b];
+            if ((va < threshold && vb >= threshold) || (va >= threshold && vb < threshold)) {
+              const ratioAlong = (threshold - va) / (vb - va);
+              const coords = [
+                [row, column], [row, column + 1], [row + 1, column + 1], [row + 1, column]
+              ];
+              const [latA, lonA] = [
+                grid.region.bounds[0][0] + (coords[a][0] / (grid.rows - 1)) * (grid.region.bounds[1][0] - grid.region.bounds[0][0]),
+                grid.region.bounds[0][1] + (coords[a][1] / (grid.columns - 1)) * (grid.region.bounds[1][1] - grid.region.bounds[0][1])
+              ];
+              const [latB, lonB] = [
+                grid.region.bounds[0][0] + (coords[b][0] / (grid.rows - 1)) * (grid.region.bounds[1][0] - grid.region.bounds[0][0]),
+                grid.region.bounds[0][1] + (coords[b][1] / (grid.columns - 1)) * (grid.region.bounds[1][1] - grid.region.bounds[0][1])
+              ];
+              points.push(this.project(latA + ((latB - latA) * ratioAlong), lonA + ((lonB - lonA) * ratioAlong)));
+            }
+          });
+          if (points.length !== 2) continue;
+          this.context.beginPath();
+          this.context.moveTo(points[0].x, points[0].y);
+          this.context.lineTo(points[1].x, points[1].y);
+          this.context.stroke();
+          if (labelCount < 16 && row % 3 === 0 && column % 4 === 0) {
+            const label = field.decimals ? threshold.toFixed(field.decimals) : Math.round(threshold);
+            this.context.fillText(label, points[0].x + (4 * ratio), points[0].y - (4 * ratio));
+            labelCount += 1;
+          }
+        }
+      }
+    }
+    this.context.restore();
+  }
+
+  drawVectors(grid, field, ratio) {
+    if (!field.vector) return;
+    const [speedField, directionField] = field.vector;
+    const stride = Math.max(2, Math.round(Math.min(grid.rows, grid.columns) / 8));
+    this.context.save();
+    this.context.strokeStyle = 'rgba(16, 28, 43, .86)';
+    this.context.fillStyle = 'rgba(16, 28, 43, .86)';
+    this.context.lineWidth = Math.max(1.1, ratio * 1.1);
+    for (let row = 1; row < grid.rows - 1; row += stride) {
+      for (let column = 1; column < grid.columns - 1; column += stride) {
+        const index = (row * grid.columns) + column;
+        const speed = this.valueAt(index, speedField);
+        const direction = this.valueAt(index, directionField);
+        if (!Number.isFinite(speed) || !Number.isFinite(direction)) continue;
+        const lat = grid.region.bounds[0][0] + (row / (grid.rows - 1)) * (grid.region.bounds[1][0] - grid.region.bounds[0][0]);
+        const lon = grid.region.bounds[0][1] + (column / (grid.columns - 1)) * (grid.region.bounds[1][1] - grid.region.bounds[0][1]);
+        const start = this.project(lat, lon);
+        const length = Math.max(12, Math.min(28, 11 + speed * .25)) * ratio;
+        const radians = ((direction + 180) * Math.PI) / 180;
+        const end = { x: start.x + (Math.sin(radians) * length), y: start.y - (Math.cos(radians) * length) };
+        this.context.beginPath();
+        this.context.moveTo(start.x, start.y);
+        this.context.lineTo(end.x, end.y);
+        this.context.stroke();
+        const barbCount = Math.min(3, Math.floor(speed / 15));
+        for (let barb = 0; barb < barbCount; barb += 1) {
+          const fraction = .46 + (barb * .18);
+          const bx = start.x + ((end.x - start.x) * fraction);
+          const by = start.y + ((end.y - start.y) * fraction);
+          const tickAngle = radians + (Math.PI / 2.5);
+          this.context.beginPath();
+          this.context.moveTo(bx, by);
+          this.context.lineTo(bx + (Math.sin(tickAngle) * 7 * ratio), by - (Math.cos(tickAngle) * 7 * ratio));
+          this.context.stroke();
+        }
+      }
+    }
+    this.context.restore();
+  }
 }
 
 export function getModelMapOptions() {
@@ -262,15 +467,8 @@ export function getModelMapOptions() {
 }
 
 export function createModelViewer({
-  mapElement,
-  statusElement,
-  timeElement,
-  titleElement,
-  sourceNoteElement,
-  legendUnitElement,
-  legendLabelsElement,
-  locationElement,
-  initialModel = 'ndfd'
+  mapElement, statusElement, timeElement, titleElement, sourceNoteElement,
+  legendUnitElement, legendLabelsElement, initialModel = 'ndfd'
 }) {
   if (!mapElement || typeof L === 'undefined') {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -280,18 +478,15 @@ export function createModelViewer({
   const map = L.map(mapElement, { zoomControl: false, minZoom: 4, maxZoom: 10 }).fitBounds(REGIONS.northeast.bounds);
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
-
+  const renderer = new ScientificCanvasRenderer(map);
   let overlay = null;
-  let fieldLayer = L.layerGroup().addTo(map);
   let marker = null;
   let currentHour = 3;
   let currentRegion = 'northeast';
   let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
   let currentProduct = 'temperature';
-  let pendingUpdate = 0;
   let requestToken = 0;
   let fieldDataKey = '';
   let fieldData = null;
@@ -299,28 +494,24 @@ export function createModelViewer({
   function updateTitle() {
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     const label = modelLabel(currentModel);
-    titleElement.textContent = `${label} ${field.label}`;
+    titleElement.textContent = `${label} ${field.label}${field.heightField ? ' + heights / wind' : ''}`;
     legendUnitElement.textContent = field.unit;
     const labels = [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
     legendLabelsElement.innerHTML = labels.map((value) => `<span>${field.decimals ? Number(value).toFixed(field.decimals) : Math.round(value)}</span>`).join('');
     legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${field.colors.join(', ')})`;
     if (sourceNoteElement) {
       sourceNoteElement.innerHTML = currentModel === 'ndfd'
-        ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. The NDFD spatial layer currently provides 2 m temperature guidance.'
-        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label} model output. Each colored cell represents the selected variable from the nearest provider grid cell sampled at a regional coordinate. No values are interpolated between cells.`;
+        ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. The official raster path is retained for the 2 m temperature product.'
+        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The viewer requests a regular ${REGIONS[currentRegion].gridStep}° field across the region, then interpolates the returned model-grid samples in Canvas. Upper-air products include contours and wind vectors where the provider returns those fields.`;
     }
-    mapElement.classList.toggle('model-map--sampled-grid', currentModel !== 'ndfd');
+    mapElement.classList.remove('model-map--sampled-grid');
   }
 
   function updateMarker(location = selectedLocation()) {
     if (!Number.isFinite(Number(location.lat)) || !Number.isFinite(Number(location.lon))) return;
     marker?.remove();
     marker = L.circleMarker([Number(location.lat), Number(location.lon)], {
-      radius: 7,
-      color: '#101c2b',
-      weight: 3,
-      fillColor: '#e3b878',
-      fillOpacity: 1
+      radius: 7, color: '#101c2b', weight: 3, fillColor: '#e3b878', fillOpacity: 1
     }).addTo(map);
     marker.bindTooltip(location.name || 'Selected location', { direction: 'top', offset: [0, -6] });
   }
@@ -328,7 +519,7 @@ export function createModelViewer({
   function clearLayers() {
     overlay?.remove();
     overlay = null;
-    fieldLayer.clearLayers();
+    renderer.clear();
   }
 
   function setReadout(field, hour, label = modelLabel(currentModel)) {
@@ -337,13 +528,12 @@ export function createModelViewer({
   }
 
   async function updateNdfd(hour = currentHour) {
-    requestToken += 1;
-    currentHour = Number(hour);
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
+    currentHour = Number(hour);
     updateTitle();
     clearLayers();
     if (currentProduct !== 'temperature') {
-      statusElement.textContent = 'NWS / NDFD currently provides only the 2 m temperature map. Select another model for this product.';
+      statusElement.textContent = 'NWS / NDFD currently provides only the 2 m temperature map. Select a numerical model for this product.';
       timeElement.textContent = `Forecast hour +${currentHour}`;
       return;
     }
@@ -351,34 +541,16 @@ export function createModelViewer({
     const bounds = map.getBounds();
     const url = buildExportUrl(bounds, layerId, mapElement.clientWidth, mapElement.clientHeight);
     const nextOverlay = L.imageOverlay(url, bounds, { opacity: .82, interactive: false });
-    nextOverlay.on('error', () => {
-      statusElement.textContent = 'NWS / NDFD image service is unavailable right now.';
-    });
+    nextOverlay.on('error', () => { statusElement.textContent = 'NWS / NDFD image service is unavailable right now.'; });
     nextOverlay.addTo(map);
     overlay = nextOverlay;
     setReadout(field, currentHour, 'NWS / NDFD');
   }
 
   function renderModelField(grid, locations, field, model, hour) {
-    fieldLayer.clearLayers();
-    grid.cells.forEach((cell, index) => {
-      const location = locations[index];
-      const value = valueAtHour(location, field, hour);
-      const rectangle = L.rectangle(cell.bounds, {
-        stroke: false,
-        fillColor: colorFor(value, field),
-        fillOpacity: Number.isFinite(value) ? .72 : 0
-      });
-      if (Number.isFinite(value)) {
-        const coordinate = location?.latitude && location?.longitude
-          ? `${Number(location.latitude).toFixed(2)}°, ${Number(location.longitude).toFixed(2)}°`
-          : 'model grid cell';
-        rectangle.bindTooltip(`${model.label}<br>${field.label}: <strong>${formatValue(value, field)}</strong><br><small>${coordinate}</small>`, { sticky: true });
-      }
-      rectangle.addTo(fieldLayer);
-    });
+    renderer.setData(grid, locations, field, hour);
     const coverageNote = grid.regionId === currentRegion ? '' : ` · ${grid.region.label} coverage`;
-    setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length} sampled cells`);
+    setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length}-point field`);
   }
 
   async function updateModelField(hour = currentHour) {
@@ -386,26 +558,20 @@ export function createModelViewer({
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     const model = SUPPORTED_MAP_MODELS.find((item) => item.id === currentModel);
     if (!model?.apiModel) return updateNdfd(currentHour);
-
     const dataKey = `${currentModel}|${currentProduct}|${currentRegion}`;
     if (fieldData && fieldDataKey === dataKey) {
       renderModelField(fieldData.grid, fieldData.locations, field, model, currentHour);
       return;
     }
-
     const token = ++requestToken;
     const grid = createGrid(currentRegion, currentModel);
     if (grid.regionId !== currentRegion) map.fitBounds(grid.region.bounds);
     updateTitle();
     clearLayers();
-    statusElement.textContent = `Loading ${model.label} ${field.label} grid…`;
+    statusElement.textContent = `Loading ${model.label} ${field.label} on a ${grid.points.length}-point field…`;
     try {
-      const response = await fetch(buildGridUrl(model.apiModel, field, grid));
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.reason || `Request failed (${response.status})`);
+      const locations = await fetchGridData(model, field, grid);
       if (token !== requestToken) return;
-
-      const locations = responseLocations(data);
       fieldDataKey = dataKey;
       fieldData = { grid, locations };
       renderModelField(grid, locations, field, model, currentHour);
@@ -420,21 +586,19 @@ export function createModelViewer({
   }
 
   function scheduleNdfdUpdate() {
-    window.clearTimeout(pendingUpdate);
     if (currentModel !== 'ndfd') return;
-    pendingUpdate = window.setTimeout(() => updateNdfd(currentHour), 260);
+    window.setTimeout(() => updateNdfd(currentHour), 260);
   }
 
   updateMarker();
   updateTitle();
   updateField();
+  map.on('move', () => renderer.queueDraw());
   map.on('moveend', scheduleNdfdUpdate);
-  window.addEventListener('resize', () => map.invalidateSize());
+  window.addEventListener('resize', () => { map.invalidateSize(); renderer.resize(); });
 
   return {
-    setHour(hour) {
-      updateField(hour);
-    },
+    setHour(hour) { updateField(hour); },
     setLocation(location) {
       updateMarker(location);
       map.setView([Number(location.lat), Number(location.lon)], Math.max(map.getZoom(), 6));
@@ -455,11 +619,11 @@ export function createModelViewer({
       currentRegion = REGIONS[regionId] ? regionId : 'northeast';
       fieldData = null;
       map.fitBounds(REGIONS[currentRegion].bounds);
-      if (currentModel !== 'ndfd') updateField(currentHour);
+      updateField(currentHour);
     },
     setOpacity(value) {
+      renderer.setOpacity(value);
       overlay?.setOpacity(Number(value));
-      fieldLayer.eachLayer((layer) => layer.setStyle?.({ fillOpacity: Number(value) * .88 }));
     },
     play({ onFrame } = {}) {
       let frame = currentHour;
@@ -468,11 +632,12 @@ export function createModelViewer({
         updateField(frame);
         onFrame?.(frame);
         if (frame === 0) window.clearInterval(timer);
-      }, 1500);
+      }, 1300);
       return () => window.clearInterval(timer);
     },
     resize() {
       map.invalidateSize();
+      renderer.resize();
       if (currentModel === 'ndfd') scheduleNdfdUpdate();
     }
   };

@@ -80,9 +80,9 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 - Model layers: GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM
   - Endpoint: `https://api.open-meteo.com/v1/forecast`
   - Model-specific identifiers are passed through the `models` parameter.
--  - The viewer requests a denser regional set of coordinates in one call and renders each returned nearest-provider-grid-cell value as a colored map cell. It does not interpolate or invent values between cells. The denser sample improves visual continuity but does not create resolution beyond the provider's native grid.
-- Products: temperature, apparent temperature, dew point, wind speed, wind gusts, sea-level pressure, hourly precipitation, snowfall, 500-hPa temperature, 500-hPa geopotential height, 850-hPa temperature, 300-hPa wind speed, and CAPE where the selected model supplies the variable.
-- Interaction: model/product/region selectors, forecast-hour slider, previous/next frame, play/pause, opacity, dynamic legend, tooltips, and saved-location marker.
+- The viewer requests a denser regular regional grid in bounded batches, then uses a mounted Canvas renderer to interpolate the returned values for continuous fills and draw labeled contours/wind vectors where the provider supplies the supporting fields. This improves presentation and makes the scientific structure visible, but it does not create native resolution beyond the provider's model grid.
+- Products: temperature, apparent temperature, dew point, wind speed, wind gusts, sea-level pressure, hourly precipitation, snowfall, 850-hPa temperature, 500-hPa geopotential height, 500-hPa temperature, 700-hPa relative humidity, 300-hPa wind speed, and CAPE where the selected model supplies the variable.
+- Interaction: model/product/region selectors, forecast-hour slider, previous/next frame, play/pause, opacity, dynamic legend, labeled contours, wind vectors, and saved-location marker.
 - RRFS and NBM are CONUS products. When the broader Northeast extent is selected, their field view is constrained to the Southern New England coverage area so the API is not asked for unsupported Canadian/ocean grid cells.
 
 ## Radar workspace
@@ -90,7 +90,7 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 - Provider: NOAA/NWS MRMS time-enabled radar base reflectivity ImageServer.
 - Product: national composite reflectivity image, not native individual-radar Level-II data.
 - Published service behavior: approximately five-minute update frequency and a moving four-hour time window. The service reports a pixel size of about 565 m in Web Mercator; the frontend requests bounded export images and does not claim more resolution than the provider field.
-- The frontend queries published observation metadata, deduplicates valid times, requests time-specific PNG exports, and keeps only a bounded frame cache. It labels observation time, age, and provider ingest time where available.
+- The frontend queries published observation metadata, deduplicates valid times, requests time-specific PNG exports, and keeps a bounded in-memory image cache in a mounted Canvas compositor. It labels observation time, age, and provider ingest time where available.
 - NWS alert polygons are requested separately from the public `api.weather.gov` active-alert feed. Native Level-II station products, velocity, dual-polarization fields, and point interrogation remain future work because they require a separate decoder/rendering path and stronger mobile memory controls.
 
 ## Licensing / attribution notes

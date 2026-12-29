@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261225-snezweather-6';
-import { LeafletRadarLayerManager } from './leafletRadarLayerManager.js?v=20261225-snezweather-6';
+import { CanvasRadarLayerManager } from './canvasRadarLayerManager.js?v=20261229-science-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -27,6 +27,8 @@ const elements = {
   age: document.getElementById('radarAge'),
   ingest: document.getElementById('radarIngest'),
   region: document.getElementById('radarRegion'),
+  product: document.getElementById('radarProduct'),
+  canvas: document.getElementById('radarPageCanvas'),
   range: document.getElementById('radarPageRange'),
   prev: document.getElementById('radarPagePrev'),
   play: document.getElementById('radarPagePlay'),
@@ -163,7 +165,7 @@ async function loadRadar({ force = false, preserveTime = false } = {}) {
     const targetIndex = preserveTime && previousIndex >= 0 ? previousIndex : frames.length - 1;
 
     radarManager?.clear();
-    radarManager = new LeafletRadarLayerManager(radarMap, {
+    radarManager = new CanvasRadarLayerManager(radarMap, elements.canvas, {
       opacity: Number(elements.opacity.value),
       maxCachedFrames: CONFIG.map.radarCacheSize,
       prefetchAhead: CONFIG.map.radarPrefetchAhead,
