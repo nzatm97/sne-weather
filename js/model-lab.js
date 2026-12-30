@@ -2,7 +2,8 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261229-model-runs-1';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261229-model-runs-2';
+import { loadModelRunManifest } from './model-run.js?v=20261229-model-runs-2';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -109,8 +110,8 @@ function renderSpatialModelOptions() {
   elements.spatialModel.innerHTML = getModelMapOptions().map(({ id, label }) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
 }
 
-function renderSpatialRunOptions(modelId = elements.spatialModel.value) {
-  elements.spatialRun.innerHTML = getModelRunOptions(modelId).map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
+function renderSpatialRunOptions(modelId = elements.spatialModel.value, manifest = null) {
+  elements.spatialRun.innerHTML = getModelRunOptions(modelId, manifest).map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
 }
 
 function updateTimelineValue(value = elements.spatialHour.value) {
@@ -236,6 +237,8 @@ function showMode(mode) {
   if (mode === 'map') window.setTimeout(() => viewer?.resize(), 80);
 }
 
+const artifactManifest = await loadModelRunManifest();
+
 setupSearch({
   input: elements.searchInput,
   resultsList: elements.searchResults,
@@ -247,7 +250,7 @@ setLocation(activeLocation);
 renderCatalog();
 renderSpatialModelOptions();
 elements.spatialModel.value = 'aigfs';
-renderSpatialRunOptions(elements.spatialModel.value);
+renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;
 elements.chartUnits.textContent = currentVariable().unit;
@@ -277,11 +280,13 @@ viewer = createModelViewer({
   timelineValueElement: elements.spatialTimelineValue,
   hourInputElement: elements.spatialHour,
   locationElement: elements.locationName,
-  initialModel: elements.spatialModel.value
+  initialModel: elements.spatialModel.value,
+  artifactManifest
 });
 elements.spatialModel.addEventListener('change', () => {
-  renderSpatialRunOptions(elements.spatialModel.value);
-  viewer?.setModel(elements.spatialModel.value);
+  renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
+  const runId = viewer?.setModel(elements.spatialModel.value);
+  if (runId) elements.spatialRun.value = runId;
 });
 elements.spatialRun.addEventListener('change', () => viewer?.setRun(elements.spatialRun.value));
 elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));

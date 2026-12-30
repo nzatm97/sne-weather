@@ -45,7 +45,8 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 - Radar playback keeps a bounded active/adjacent-frame cache (two frames ahead, one behind by default) and uses MapLibre WebGL layers rather than requesting a new full image for each step.
 - Radar tiles use nearest-neighbor resampling. The source is a quality-controlled MRMS composite grid, not native station Level-II data; higher-fidelity station products remain a separate decoder phase.
 - Model Lab now uses the same locally vendored MapLibre map shell as Radar. Its live field values remain an explicit Open-Meteo/browser pathway until a reviewed GRIB2-backed product is available.
-- Model Lab now defaults to a Lower 48 coverage preset and exposes a run/valid-time strip, forecast-hour slider, quick time jumps, and playback. “Latest available” is intentionally labeled provider-managed until a fixed-cycle model-run manifest is connected; no cycle timestamp is fabricated in the browser.
+- Model Lab now defaults to a Lower 48 coverage preset and exposes a run/valid-time strip, forecast-hour slider, quick time jumps, and playback. “Latest available” remains explicitly provider-managed when no reviewed fixed-cycle manifest is published; no cycle timestamp is fabricated in the browser.
+- The local model artifact phase is now wired end to end. `tools/build_scientific_products.py` accepts one GRIB2 file or a directory of forecast-hour files and writes a schema-2 run manifest plus transparent Lower 48 frames. Model Lab consumes that manifest when present and keeps its live-provider fallback when no reviewed artifact has been published. Generated scientific output is intentionally not included in source control without a reviewed local input.
 
 ## Data and hosting constraints
 

@@ -11,19 +11,36 @@ The live browser path is an operational model-field visualization, but it is not
 
 The grid loader intentionally trades a little spatial density for reliability in a public browser. The default Lower 48 overview uses a 1.5° browser field, the Northeast preset uses 0.75°, and Southern New England uses 0.5°. This makes the national view useful without firing a large burst of public requests; regional presets provide denser samples when the user wants local detail. A new model or product selection cancels the prior load, and completed fields are cached in memory for fifteen minutes. MapLibre is the interaction/rendering shell, not a claim that the current browser path is already a GRIB2 tile backend.
 
-The next increment is now model-run/time centric in the user interface. The viewer exposes a provider-managed latest run, an explicit valid time, forecast-hour slider, quick time jumps, and continuous playback through the loaded field. It deliberately does not fabricate a cycle timestamp: Open-Meteo's browser response is a live model adapter rather than a fixed raw-run artifact. The run selector is therefore ready for a reviewed manifest-backed catalog, but currently contains only “Latest available.”
+The model-run/time-centric interface exposes a provider-managed latest run, an explicit valid time, forecast-hour slider, quick time jumps, and continuous playback through the loaded field. It deliberately does not fabricate a cycle timestamp: Open-Meteo's browser response is a live model adapter rather than a fixed raw-run artifact. A published reviewed manifest adds fixed-cycle options to the same selector.
 
-The browser contract is now ready for a model-run manifest and georeferenced artifacts: `runId`, issue/cycle label, valid time, model, product, geographic coverage, resolution, source, and artifact URL can replace the live adapter without changing the map controls, timeline, legend, or location marker. A fixed-cycle artifact is still the required next data-engine milestone for professional model-map output.
+The browser contract now loads `assets/model-products/manifest.json` when a
+reviewed schema-2 manifest is present. The run selector, valid-time strip,
+forecast-hour slider, playback, and product selection then operate on fixed
+GRIB2-derived frames. Each frame carries its valid time and geographic bounds;
+MapLibre displays it as a nearest-neighbor image overlay and keeps a small
+adjacent-frame browser cache. If no manifest is published, the same controls
+continue through the explicit provider-managed live adapter. The browser does
+not invent a cycle timestamp or silently substitute live values for a selected
+fixed run that lacks the requested product.
 
 ## Local GRIB2 product pipeline
 
-`tools/build_scientific_products.py` is a local-only Level-1/Level-2 bridge. Given a locally available GRIB2 file and the scientific Python stack, it renders:
+`tools/build_scientific_products.py` is a local-only Level-1/Level-2 bridge.
+Given one local GRIB2 file or a directory of forecast-hour GRIB2 files and the
+scientific Python stack, it crops the native data to the Lower 48 and renders
+transparent, fixed-extent frames for:
 
+- 2-m temperature, surface wind, and contours where supplied;
 - 850-hPa temperature, geopotential-height contours, and wind barbs;
 - 500-hPa geopotential height and wind barbs;
 - mean sea-level pressure and precipitation contours.
 
-The script writes PNGs plus a small `manifest.json` suitable for a future static product viewer. It does not fetch, upload, publish, or alter production files. It is intentionally separate from the browser so a future scheduled/manual data build can be reviewed before generated assets are committed.
+The script writes a schema-2 manifest plus PNG frames under a run-specific
+directory. The output images preserve the model grid's structure; they do not
+claim additional resolution through artificial smoothing. It does not fetch,
+upload, publish, or alter production files. It is intentionally separate from
+the browser so a future scheduled/manual data build can be reviewed before
+generated assets are committed.
 
 The supplied WRF notebooks informed the map styling and field selection: geographic projections, `contourf`, labeled contours, barbs, paired products, and Skew-T conventions. The notebooks are research references, not production data sources.
 

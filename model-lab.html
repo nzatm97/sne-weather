@@ -105,8 +105,8 @@
               <div class="timeline-quick" aria-label="Quick forecast times"><button type="button" data-quick-hour="0">Now</button><button type="button" data-quick-hour="24">+24h</button><button type="button" data-quick-hour="48">+48h</button><button type="button" data-quick-hour="72">+72h</button></div>
               <label class="opacity-control">Layer opacity <input id="spatialOpacity" type="range" min="0.35" max="1" step="0.05" value="0.82" /></label>
             </div>
-            <p id="spatialSourceNote" class="source-caption">Source: Open-Meteo model adapter. The browser is using the provider-managed latest run; a fixed-cycle artifact manifest is the next data-backend milestone.</p>
-            <p id="spatialRunNote" class="source-caption model-run-note">A fixed cycle selector will be enabled when a reviewed model-run manifest is connected.</p>
+            <p id="spatialSourceNote" class="source-caption">Source: Open-Meteo model adapter. The browser is using the provider-managed latest run until a reviewed fixed-cycle artifact manifest is published.</p>
+            <p id="spatialRunNote" class="source-caption model-run-note">Fixed-cycle options appear here when a reviewed model-run manifest is published.</p>
           </section>
 
           <section id="comparePanel" class="model-compare-panel" aria-labelledby="compareTitle" hidden>
@@ -144,6 +144,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/model-lab.js?v=20261229-model-runs-1"></script>
+    <script type="module" src="js/model-lab.js?v=20261229-model-runs-2"></script>
   </body>
 </html>

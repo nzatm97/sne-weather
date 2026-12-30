@@ -1,6 +1,15 @@
 import { Map as MapLibreMap, Marker, NavigationControl } from '../assets/vendor/maplibre-gl.mjs';
 import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { formatValidTime, getLiveRunOption, getRunOptions, validTimeFromLocations } from './model-run.js?v=20261229-model-runs-1';
+import {
+  formatValidTime,
+  getArtifactRuns,
+  getArtifactTimeline,
+  getLiveRunOption,
+  getRunOptions,
+  nearestArtifactFrame,
+  resolveArtifactUrl,
+  validTimeFromLocations
+} from './model-run.js?v=20261229-model-runs-2';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -12,6 +21,8 @@ const LIVE_MODEL_HORIZON_HOURS = 72;
 const LIVE_MODEL_STEP_HOURS = 3;
 const NDFD_SOURCE_ID = 'snezweather-ndfd-temperature';
 const NDFD_LAYER_ID = 'snezweather-ndfd-temperature-layer';
+const ARTIFACT_SOURCE_ID = 'snezweather-model-artifact';
+const ARTIFACT_LAYER_ID = 'snezweather-model-artifact-layer';
 const modelFieldCache = new Map();
 let gridRequestTail = Promise.resolve();
 let nextGridRequestAt = 0;
@@ -582,15 +593,15 @@ export function getModelMapOptions() {
   return SUPPORTED_MAP_MODELS.map(({ id, label }) => ({ id, label }));
 }
 
-export function getModelRunOptions(modelId = '') {
-  return getRunOptions(modelId);
+export function getModelRunOptions(modelId = '', manifest = null) {
+  return getRunOptions(modelId, manifest);
 }
 
 export function createModelViewer({
   mapElement, statusElement, timeElement, titleElement, sourceNoteElement,
   legendUnitElement, legendLabelsElement, runLabelElement, validTimeElement,
   coverageElement, resolutionElement, runNoteElement, timelineScaleElement,
-  timelineValueElement, hourInputElement, initialModel = 'ndfd'
+  timelineValueElement, hourInputElement, initialModel = 'ndfd', artifactManifest = null
 }) {
   if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -619,26 +630,36 @@ export function createModelViewer({
   let activeRequestController = null;
   let fieldDataKey = '';
   let fieldData = null;
-  let currentRun = getLiveRunOption(currentModel);
+  let currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
+  let currentOpacity = .82;
+  const artifactImageCache = new Map();
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
   function updateTitle() {
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
-    const label = modelLabel(currentModel);
+    const label = currentRun.modelLabel || modelLabel(currentModel);
     titleElement.textContent = `${label} ${field.label}${field.heightField ? ' + heights / wind' : ''}`;
     legendUnitElement.textContent = field.unit;
     const labels = [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
     legendLabelsElement.innerHTML = labels.map((value) => `<span>${field.decimals ? Number(value).toFixed(field.decimals) : Math.round(value)}</span>`).join('');
     legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${field.colors.join(', ')})`;
-    if (runLabelElement) runLabelElement.textContent = currentRun.issueLabel;
+    if (runLabelElement) runLabelElement.textContent = currentRun.issueLabel || currentRun.label;
     if (runNoteElement) runNoteElement.textContent = currentRun.note;
-    if (coverageElement) coverageElement.textContent = REGIONS[currentRegion].label;
-    if (resolutionElement) resolutionElement.textContent = `${REGIONS[currentRegion].gridStep}° browser field`;
+    if (coverageElement) coverageElement.textContent = currentRun.sourceMode === 'artifact'
+      ? (currentRun.coverage || 'Lower 48')
+      : REGIONS[currentRegion].label;
+    if (resolutionElement) resolutionElement.textContent = currentRun.sourceMode === 'artifact'
+      ? (currentRun.resolution || 'Native GRIB2 grid')
+      : `${REGIONS[currentRegion].gridStep}° browser field`;
     if (sourceNoteElement) {
-      sourceNoteElement.innerHTML = currentModel === 'ndfd'
-        ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. This official raster path is available for 2 m temperature; the NDFD service does not expose a fixed cycle manifest to this browser viewer.'
-        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${REGIONS[currentRegion].gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
+      if (currentRun.sourceMode === 'artifact') {
+        sourceNoteElement.textContent = `Source: ${currentRun.source || 'Local reviewed model artifact'}. This fixed-cycle frame was generated from a local GRIB2 pipeline and is displayed at its published geographic extent.`;
+      } else if (currentModel === 'ndfd') {
+        sourceNoteElement.innerHTML = 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. This official raster path is available for 2 m temperature; the NDFD service does not expose a fixed cycle manifest to this browser viewer.';
+      } else {
+        sourceNoteElement.innerHTML = `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${REGIONS[currentRegion].gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
+      }
     }
     mapElement.classList.remove('model-map--sampled-grid');
   }
@@ -655,6 +676,7 @@ export function createModelViewer({
 
   function clearLayers() {
     if (map.getLayer(NDFD_LAYER_ID)) map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'none');
+    if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
     renderer.clear();
   }
 
@@ -674,9 +696,75 @@ export function createModelViewer({
   }
 
   function setReadout(field, hour, label = modelLabel(currentModel), validTime = null) {
-    timeElement.textContent = validTime === null ? `Forecast hour +${hour}` : `Valid ${formatValidTime(validTime)} · +${hour}h`;
-    if (validTimeElement) validTimeElement.textContent = validTime === null ? `Forecast hour +${hour}` : formatValidTime(validTime);
+    timeElement.textContent = validTime == null ? `Forecast hour +${hour}` : `Valid ${formatValidTime(validTime)} · +${hour}h`;
+    if (validTimeElement) validTimeElement.textContent = validTime == null ? `Forecast hour +${hour}` : formatValidTime(validTime);
     statusElement.textContent = `${label} · ${field.label} · +${hour}h`;
+  }
+
+  function artifactCoordinates(frame) {
+    const bounds = frame?.bbox || currentRun?.bounds || artifactManifest?.bounds;
+    if (!Array.isArray(bounds) || bounds.length !== 4) return imageCoordinates(REGIONS.lower48.bounds);
+    const [west, south, east, north] = bounds.map(Number);
+    return [[west, north], [east, north], [east, south], [west, south]];
+  }
+
+  function preloadArtifactFrames(frames, selectedFrame) {
+    const selectedIndex = frames.findIndex((frame) => frame.forecastHour === selectedFrame.forecastHour);
+    const adjacent = frames.slice(Math.max(0, selectedIndex - 1), selectedIndex + 2);
+    adjacent.forEach((frame) => {
+      const url = resolveArtifactUrl(frame.src, artifactManifest?.manifestUrl);
+      if (!url || artifactImageCache.has(url)) return;
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = url;
+      artifactImageCache.set(url, image);
+    });
+    while (artifactImageCache.size > 12) artifactImageCache.delete(artifactImageCache.keys().next().value);
+  }
+
+  async function updateArtifactField(hour = currentHour) {
+    await mapReady;
+    currentHour = Number(hour);
+    const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
+    const timeline = getArtifactTimeline(currentRun, currentProduct);
+    updateTitle();
+    clearLayers();
+    if (!timeline.product || !timeline.frames.length) {
+      setTimeline(0, 1);
+      statusElement.textContent = `The selected fixed run does not publish a ${field.label} artifact yet. Select another product or Latest available.`;
+      setReadout(field, 0, `${currentRun.modelLabel || modelLabel(currentModel)} · fixed run`);
+      return;
+    }
+    const frame = nearestArtifactFrame(timeline.frames, currentHour);
+    currentHour = frame.forecastHour;
+    setTimeline(timeline.maxHour, timeline.step);
+    const url = resolveArtifactUrl(frame.src, artifactManifest?.manifestUrl);
+    if (!url) {
+      statusElement.textContent = 'The selected model artifact has no usable frame URL.';
+      return;
+    }
+    const coordinates = artifactCoordinates(frame);
+    const source = map.getSource(ARTIFACT_SOURCE_ID);
+    if (!source) {
+      map.addSource(ARTIFACT_SOURCE_ID, { type: 'image', url, coordinates });
+      map.addLayer({
+        id: ARTIFACT_LAYER_ID,
+        type: 'raster',
+        source: ARTIFACT_SOURCE_ID,
+        paint: { 'raster-opacity': currentOpacity, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' }
+      });
+    } else {
+      source.updateImage({ url, coordinates });
+      map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'visible');
+      map.setPaintProperty(ARTIFACT_LAYER_ID, 'raster-opacity', currentOpacity);
+    }
+    preloadArtifactFrames(timeline.frames, frame);
+    setReadout(
+      field,
+      frame.forecastHour,
+      `${currentRun.modelLabel || modelLabel(currentModel)} · fixed run`,
+      frame.validTime
+    );
   }
 
   async function updateNdfd(hour = currentHour) {
@@ -768,6 +856,11 @@ export function createModelViewer({
   }
 
   function updateField(hour = currentHour) {
+    if (currentRun.sourceMode === 'artifact') {
+      activeRequestController?.abort();
+      activeRequestController = null;
+      return updateArtifactField(hour);
+    }
     if (currentModel === 'ndfd') {
       activeRequestController?.abort();
       activeRequestController = null;
@@ -792,6 +885,7 @@ export function createModelViewer({
   map.on('moveend', scheduleNdfdUpdate);
   map.on('error', (event) => {
     if (event?.sourceId === 'osm') statusElement.textContent = 'Model basemap tiles are unavailable; the scientific field can still be inspected.';
+    if (event?.sourceId === ARTIFACT_SOURCE_ID) statusElement.textContent = 'The selected fixed model frame could not be loaded.';
   });
   window.addEventListener('resize', () => { map.resize(); renderer.resize(); });
 
@@ -805,9 +899,11 @@ export function createModelViewer({
     setModel(modelId) {
       if (!SUPPORTED_MAP_MODELS.some((model) => model.id === modelId)) return;
       currentModel = modelId;
-      currentRun = getLiveRunOption(currentModel);
+      currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
       fieldData = null;
+      if (currentRun.sourceMode === 'artifact') map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
       updateField(currentHour);
+      return currentRun.id;
     },
     setProduct(productId) {
       if (!FIELD_CONFIG[productId]) return;
@@ -817,31 +913,42 @@ export function createModelViewer({
     },
     setRegion(regionId) {
       currentRegion = REGIONS[regionId] ? regionId : 'lower48';
-      fieldData = null;
       map.fitBounds(mapBounds(REGIONS[currentRegion].bounds), { padding: 20, duration: 0 });
+      if (currentRun.sourceMode !== 'artifact') fieldData = null;
       updateField(currentHour);
     },
     setOpacity(value) {
-      renderer.setOpacity(value);
+      currentOpacity = clamp(Number(value), 0, 1);
+      renderer.setOpacity(currentOpacity);
       if (map.getLayer(NDFD_LAYER_ID)) map.setPaintProperty(NDFD_LAYER_ID, 'raster-opacity', Number(value));
+      if (map.getLayer(ARTIFACT_LAYER_ID)) map.setPaintProperty(ARTIFACT_LAYER_ID, 'raster-opacity', currentOpacity);
     },
     play({ onFrame } = {}) {
       let frame = currentHour;
-      const maxHour = currentModel === 'ndfd' ? 24 : LIVE_MODEL_HORIZON_HOURS;
+      const timeline = currentRun.sourceMode === 'artifact'
+        ? getArtifactTimeline(currentRun, currentProduct)
+        : { maxHour: currentModel === 'ndfd' ? 24 : LIVE_MODEL_HORIZON_HOURS, step: LIVE_MODEL_STEP_HOURS };
+      const maxHour = timeline.maxHour;
+      const step = timeline.step || LIVE_MODEL_STEP_HOURS;
       const timer = window.setInterval(() => {
-        frame = frame >= maxHour ? 0 : frame + LIVE_MODEL_STEP_HOURS;
+        frame = frame >= maxHour ? 0 : frame + step;
         updateField(frame);
         onFrame?.(frame);
       }, 1300);
       return () => window.clearInterval(timer);
     },
     setRun(runId) {
-      if (runId !== currentRun.id) return;
-      currentRun = getLiveRunOption(currentModel);
+      if (runId === LIVE_MODEL_RUN_ID) currentRun = getLiveRunOption(currentModel);
+      else currentRun = getArtifactRuns(artifactManifest, currentModel).find((run) => run.id === runId) || currentRun;
       updateTitle();
       updateField(currentHour);
+      return currentRun.id;
     },
     getTimeline() {
+      if (currentRun.sourceMode === 'artifact') {
+        const timeline = getArtifactTimeline(currentRun, currentProduct);
+        return { maxHour: timeline.maxHour, step: timeline.step };
+      }
       return { maxHour: currentModel === 'ndfd' ? 24 : LIVE_MODEL_HORIZON_HOURS, step: LIVE_MODEL_STEP_HOURS };
     },
     resize() {

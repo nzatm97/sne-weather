@@ -1,43 +1,68 @@
 #!/usr/bin/env python3
-"""Render reviewable scientific model products from a local GRIB2 file.
+"""Build reviewable, georeferenced model frames from local GRIB2 files.
 
 This is intentionally a local, read-only build step. It does not download,
-upload, publish, or modify production data. Install the scientific Python
-stack separately, then point this command at a locally downloaded NOAA/NCEP
-GRIB2 file or a file produced by a research workflow.
+upload, publish, or modify production data. Point it at a locally available
+NOAA/NCEP GRIB2 file or directory of forecast-hour files after installing the
+scientific Python stack separately.
 
-Example:
+Examples:
+    # One forecast hour
     python3 tools/build_scientific_products.py \
       --input /path/to/gfs.t12z.pgrb2.0p25.f006.grib2 \
-      --output assets/model-products
+      --output assets/model-products \
+      --model-id gfs --cycle "2026-12-29 12Z"
 
-The generated manifest is designed for a future static viewer build. The
-browser Model Lab currently uses its live regular-grid path; this pipeline is
-the Level-1/Level-2 bridge for authoritative GRIB-derived products.
+    # A directory containing f000, f003, f006, ... files from one cycle
+    python3 tools/build_scientific_products.py \
+      --input /path/to/gfs-cycle/ \
+      --output assets/model-products \
+      --model-id gfs --cycle "2026-12-29 12Z"
+
+The output is a schema-2 manifest plus transparent Lower 48 PNG frames. The
+manifest is intentionally static so the browser can later consume the same
+contract from GitHub Pages, object storage, or another approved data backend.
+Raw GRIB2 files are never copied into the website output.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import math
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
+MODEL_BOUNDS = {
+    "west": -124.848974,
+    "south": 24.396308,
+    "east": -66.885444,
+    "north": 49.384358,
+}
+
 PRODUCTS = {
-    "850-temperature": {
+    "temperature": {
+        "title": "2-m temperature and surface wind",
+        "unit": "°F",
+        "level": None,
+        "fill": "temperature",
+    },
+    "temperature850hPa": {
         "title": "850-hPa temperature, heights, and wind",
+        "unit": "°F",
         "level": 850,
         "fill": "temperature",
     },
-    "500-height": {
-        "title": "500-hPa heights and wind",
+    "height500hPa": {
+        "title": "500-hPa geopotential height and wind",
+        "unit": "m",
         "level": 500,
         "fill": "height",
     },
-    "surface-pressure": {
+    "pressureMsl": {
         "title": "Mean sea-level pressure and precipitation",
+        "unit": "hPa",
         "level": None,
         "fill": "pressure",
     },
@@ -46,10 +71,12 @@ PRODUCTS = {
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="Local GRIB2 file")
+    parser.add_argument("--input", required=True, type=Path, help="Local GRIB2 file or directory of forecast-hour files")
     parser.add_argument("--output", required=True, type=Path, help="Local product directory")
-    parser.add_argument("--model", default="GFS", help="Model label stored in the manifest")
-    parser.add_argument("--cycle", default="", help="Optional model cycle label, e.g. 2026-12-29 12Z")
+    parser.add_argument("--model", default="gfs", help="Model identifier or label (compatibility alias for --model-id)")
+    parser.add_argument("--model-id", default="", help="Stable model identifier used by the browser, e.g. gfs")
+    parser.add_argument("--model-label", default="", help="Human-readable model label, e.g. GFS")
+    parser.add_argument("--cycle", default="", help="Model cycle label, e.g. 2026-12-29 12Z")
     return parser.parse_args()
 
 
@@ -61,7 +88,7 @@ def require_scientific_stack():
     except ImportError as exc:
         raise SystemExit(
             "Missing scientific dependency: %s. Install cfgrib/ecCodes, xarray, "
-            "Matplotlib, Cartopy, and MetPy in a separate local environment before running this script."
+            "Matplotlib, and Cartopy in a separate local environment before running this script."
             % exc.name
         ) from exc
     try:
@@ -104,7 +131,7 @@ def pressure_slice(variable, level: int | None):
 def coordinate(dataset, names: tuple[str, ...]):
     for name in names:
         if name in dataset.coords:
-            return dataset[name]
+            return dataset[name], name
     raise ValueError(f"No coordinate found for {names}")
 
 
@@ -118,104 +145,272 @@ def to_2d(variable, np):
 
 
 def add_map_context(ax, cfeature):
-    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), linewidth=.65, edgecolor="#1b2b3e")
-    ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=.45, edgecolor="#1b2b3e")
-    ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=.45, edgecolor="#1b2b3e")
-    ax.gridlines(draw_labels=True, linewidth=.35, color="#6b879a", alpha=.45, linestyle="--")
+    ax.add_feature(cfeature.COASTLINE.with_scale("50m"), linewidth=.65, edgecolor="#173047")
+    ax.add_feature(cfeature.STATES.with_scale("50m"), linewidth=.45, edgecolor="#173047")
+    ax.add_feature(cfeature.BORDERS.with_scale("50m"), linewidth=.45, edgecolor="#173047")
 
 
-def render_product(dataset, product_id, output_path, title, plt, np, ccrs, cfeature):
+def crop_to_lower48(dataset, np):
+    """Crop one-dimensional geographic coordinates without resampling data."""
+    try:
+        latitude, latitude_name = coordinate(dataset, ("latitude", "lat"))
+        longitude, longitude_name = coordinate(dataset, ("longitude", "lon"))
+    except ValueError:
+        return dataset
+    if getattr(latitude, "ndim", 1) != 1 or getattr(longitude, "ndim", 1) != 1:
+        return dataset
+    longitude_values = np.asarray(longitude)
+    if longitude_values.size and np.nanmax(longitude_values) > 180:
+        normalized = ((dataset[longitude_name] + 180) % 360) - 180
+        dataset = dataset.assign_coords({longitude_name: normalized}).sortby(longitude_name)
+        longitude = dataset[longitude_name]
+    latitude_mask = (latitude >= MODEL_BOUNDS["south"]) & (latitude <= MODEL_BOUNDS["north"])
+    longitude_mask = (longitude >= MODEL_BOUNDS["west"]) & (longitude <= MODEL_BOUNDS["east"])
+    return dataset.where(latitude_mask & longitude_mask, drop=True)
+
+
+def finite_range(values, np):
+    finite = values[np.isfinite(values)]
+    if finite.size == 0:
+        return None
+    return float(np.nanmin(finite)), float(np.nanmax(finite))
+
+
+def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature):
     config = PRODUCTS[product_id]
-    lat = coordinate(dataset, ("latitude", "lat"))
-    lon = coordinate(dataset, ("longitude", "lon"))
+    latitude, _ = coordinate(dataset, ("latitude", "lat"))
+    longitude, _ = coordinate(dataset, ("longitude", "lon"))
+    lat_values = np.asarray(latitude)
+    lon_values = np.asarray(longitude)
     projection = ccrs.PlateCarree()
-    fig = plt.figure(figsize=(11, 7), facecolor="#f2f5f7")
+    fig = plt.figure(figsize=(12, 7), facecolor="none")
     ax = plt.axes(projection=projection)
-    ax.set_title(title, loc="left", fontsize=15, fontweight="bold", color="#101c2b")
+    ax.set_facecolor("none")
+    ax.set_extent([
+        MODEL_BOUNDS["west"], MODEL_BOUNDS["east"],
+        MODEL_BOUNDS["south"], MODEL_BOUNDS["north"],
+    ], crs=projection)
     add_map_context(ax, cfeature)
 
-    if product_id == "surface-pressure":
+    if product_id == "pressureMsl":
         pressure = find_var(dataset, ("prmsl", "mslet", "pressure_msl", "mslma"))
         precipitation = find_var(dataset, ("tp", "apcp", "precipitation"))
         if pressure is None:
             raise ValueError("The GRIB file does not contain a mean sea-level pressure field.")
-        pressure_values = to_2d(pressure, np) / 100
-        filled = ax.contourf(lon, lat, pressure_values, levels=18, cmap="viridis", alpha=.88, transform=projection)
-        contours = ax.contour(lon, lat, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=projection)
-        ax.clabel(contours, inline=True, fontsize=7, fmt="%d")
-        colorbar = fig.colorbar(filled, ax=ax, pad=.03, shrink=.82)
-        colorbar.set_label("Mean sea-level pressure (hPa)")
+        pressure_values = to_2d(pressure, np)
+        units = str(pressure.attrs.get("units", "")).lower()
+        if "pa" in units or (finite_range(pressure_values, np) and finite_range(pressure_values, np)[1] > 2000):
+            pressure_values = pressure_values / 100
+        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=18, cmap="viridis", alpha=.9, transform=projection)
+        pressure_range = finite_range(pressure_values, np)
+        if pressure_range and pressure_range[1] > pressure_range[0]:
+            ax.contour(lon_values, lat_values, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=projection)
         if precipitation is not None:
             precip_values = to_2d(precipitation, np)
-            ax.contour(lon, lat, precip_values, levels=5, colors="#f2f5f7", linewidths=.7, transform=projection)
+            precip_range = finite_range(precip_values, np)
+            if precip_range and precip_range[1] > precip_range[0]:
+                ax.contour(lon_values, lat_values, precip_values, levels=5, colors="#f2f5f7", linewidths=.7, transform=projection)
+        del filled
     else:
-        temperature = find_var(dataset, ("t", "tmp"))
-        height = find_var(dataset, ("gh", "hgt", "geopotential_height"))
-        u_wind = find_var(dataset, ("u", "ugrd"))
-        v_wind = find_var(dataset, ("v", "vgrd"))
-        level = config["level"]
-        temperature = pressure_slice(temperature, level)
-        height = pressure_slice(height, level)
-        u_wind = pressure_slice(u_wind, level)
-        v_wind = pressure_slice(v_wind, level)
+        temperature_names = ("2t", "t2m", "tmp2m", "temperature_2m") if config["level"] is None else ("t", "tmp", "temperature")
+        temperature = pressure_slice(find_var(dataset, temperature_names), config["level"])
+        height = pressure_slice(find_var(dataset, ("gh", "hgt", "geopotential_height")), config["level"])
+        u_wind = pressure_slice(find_var(dataset, ("u", "ugrd", "u_component_of_wind")), config["level"])
+        v_wind = pressure_slice(find_var(dataset, ("v", "vgrd", "v_component_of_wind")), config["level"])
         if config["fill"] == "temperature":
             if temperature is None:
-                raise ValueError(f"The GRIB file does not contain temperature at {level} hPa.")
-            values = (to_2d(temperature, np) - 273.15) * 9 / 5 + 32
-            filled = ax.contourf(lon, lat, values, levels=21, cmap="coolwarm", transform=projection)
-            colorbar = fig.colorbar(filled, ax=ax, pad=.03, shrink=.82)
-            colorbar.set_label(f"Temperature at {level} hPa (°F)")
+                level_text = "surface" if config["level"] is None else f"{config['level']} hPa"
+                raise ValueError(f"The GRIB file does not contain temperature at {level_text}.")
+            values = to_2d(temperature, np)
+            units = str(temperature.attrs.get("units", "")).lower()
+            if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
+                values = (values - 273.15) * 9 / 5 + 32
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="coolwarm", alpha=.9, transform=projection)
         else:
             if height is None:
-                raise ValueError(f"The GRIB file does not contain geopotential height at {level} hPa.")
+                raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
             values = to_2d(height, np)
-            filled = ax.contourf(lon, lat, values, levels=21, cmap="PuBuGn", transform=projection)
-            colorbar = fig.colorbar(filled, ax=ax, pad=.03, shrink=.82)
-            colorbar.set_label(f"Geopotential height at {level} hPa (m)")
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="PuBuGn", alpha=.9, transform=projection)
         if height is not None:
             height_values = to_2d(height, np)
-            contours = ax.contour(lon, lat, height_values, levels=12, colors="#101c2b", linewidths=.75, transform=projection)
-            ax.clabel(contours, inline=True, fontsize=7, fmt="%d")
-        if u_wind is not None and v_wind is not None:
+            height_range = finite_range(height_values, np)
+            if height_range and height_range[1] > height_range[0]:
+                ax.contour(lon_values, lat_values, height_values, levels=12, colors="#101c2b", linewidths=.75, transform=projection)
+        if u_wind is not None and v_wind is not None and len(lat_values) > 2 and len(lon_values) > 2:
             u_values = to_2d(u_wind, np)
             v_values = to_2d(v_wind, np)
             stride = max(1, min(u_values.shape) // 22)
-            ax.barbs(lon.values[::stride], lat.values[::stride], u_values[::stride, ::stride], v_values[::stride, ::stride],
-                     length=5.5, linewidth=.45, color="#101c2b", transform=projection)
+            ax.barbs(
+                lon_values[::stride], lat_values[::stride],
+                u_values[::stride, ::stride], v_values[::stride, ::stride],
+                length=5.5, linewidth=.45, color="#101c2b", transform=projection,
+            )
 
-    fig.text(.01, .01, "SnezWeather scientific product · local GRIB2 render · values are model output, not observations", fontsize=8, color="#435565")
-    fig.savefig(output_path, dpi=160, bbox_inches="tight")
+    # Keep the image dimensions and geographic extent stable. Tight bounding
+    # boxes would change the image-to-bounds relationship used by MapLibre.
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
+    fig.savefig(output_path, dpi=160, transparent=True, bbox_inches=None, pad_inches=0)
     plt.close(fig)
+
+
+def parse_cycle(value: str):
+    if not value:
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        match = re.match(r"^(\d{4}-\d{2}-\d{2})[ T](\d{1,2})(?::\d{2})?", value.strip())
+        if not match:
+            return None
+        parsed = datetime.fromisoformat(f"{match.group(1)}T{int(match.group(2)):02d}:00:00")
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+
+
+def first_scalar(value, np):
+    values = np.asarray(value).reshape(-1)
+    return values[0] if values.size else None
+
+
+def iso_time(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        parsed = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat()
+    text = str(value)
+    if not text or text.lower() in {"nat", "none", "nan"}:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    parsed = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def forecast_hour(path: Path, dataset, np) -> int:
+    match = re.search(r"(?:[._-]f|f)(\d{3})(?:\D|$)", path.name.lower())
+    if match:
+        return int(match.group(1))
+    for key in ("GRIB_forecastTime", "forecastTime", "step"):
+        if key in dataset.attrs:
+            try:
+                return int(float(dataset.attrs[key]))
+            except (TypeError, ValueError):
+                pass
+    return 0
+
+
+def valid_time(dataset, cycle_dt, hour: int, np):
+    for name in ("valid_time", "validTime"):
+        if name in dataset.coords:
+            value = iso_time(first_scalar(dataset[name].values, np))
+            if value:
+                return value
+    if cycle_dt:
+        return (cycle_dt + timedelta(hours=hour)).isoformat()
+    for name in ("time", "reference_time"):
+        if name in dataset.coords:
+            value = iso_time(first_scalar(dataset[name].values, np))
+            if value:
+                return value
+    for name in ("GRIB_validTime", "valid_time", "time"):
+        value = iso_time(dataset.attrs.get(name))
+        if value:
+            return value
+    return None
+
+
+def slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "local"
+
+
+def input_files(path: Path):
+    if path.is_file():
+        return [path]
+    if path.is_dir():
+        files = sorted(item for item in path.iterdir() if item.is_file() and ".grib" in item.name.lower())
+        if files:
+            return files
+    raise SystemExit(f"Input must be a GRIB2 file or a directory containing GRIB2 files: {path}")
 
 
 def main():
     args = parse_args()
-    if not args.input.exists():
-        raise SystemExit(f"Input file does not exist: {args.input}")
+    files = input_files(args.input)
     plt, np, xr, ccrs, cfeature = require_scientific_stack()
     args.output.mkdir(parents=True, exist_ok=True)
-    dataset = open_grib(xr, args.input)
-    manifest = {
-        "schema": 1,
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "model": args.model,
-        "cycle": args.cycle,
-        "sourceFile": args.input.name,
-        "products": [],
-    }
-    for product_id in PRODUCTS:
-        filename = f"{product_id}.png"
-        output_path = args.output / filename
-        render_product(dataset, product_id, output_path, PRODUCTS[product_id]["title"], plt, np, ccrs, cfeature)
-        manifest["products"].append({
+
+    model_id = slug(args.model_id or args.model)
+    model_label = args.model_label or ("GFS" if model_id == "gfs" else args.model)
+    cycle_dt = parse_cycle(args.cycle)
+    run_id = slug(f"{model_id}-{args.cycle}" if args.cycle else f"{model_id}-local-run")
+    run_dir = args.output / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    product_frames = {product_id: [] for product_id in PRODUCTS}
+
+    for path in files:
+        dataset = crop_to_lower48(open_grib(xr, path), np)
+        hour = forecast_hour(path, dataset, np)
+        valid = valid_time(dataset, cycle_dt, hour, np)
+        for product_id, config in PRODUCTS.items():
+            filename = f"{product_id}-f{hour:03d}.png"
+            output_path = run_dir / filename
+            render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
+            product_frames[product_id].append({
+                "forecastHour": hour,
+                "validTime": valid,
+                "src": f"{run_id}/{filename}",
+                "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+            })
+        dataset.close()
+
+    products = []
+    for product_id, config in PRODUCTS.items():
+        products.append({
             "id": product_id,
-            "title": PRODUCTS[product_id]["title"],
-            "src": filename,
-            "validTime": str(dataset.attrs.get("time", "")),
-            "source": "Local NOAA/NCEP GRIB2 input",
+            "title": config["title"],
+            "unit": config["unit"],
+            "frames": sorted(product_frames[product_id], key=lambda frame: frame["forecastHour"]),
         })
-    (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {len(manifest['products'])} scientific products to {args.output}")
+
+    run = {
+        "id": run_id,
+        "modelId": model_id,
+        "modelLabel": model_label,
+        "label": args.cycle or "Local reviewed run",
+        "runLabel": args.cycle or "Local reviewed run",
+        "cycle": args.cycle,
+        "issueTime": cycle_dt.isoformat() if cycle_dt else None,
+        "source": "Local NOAA/NCEP GRIB2 input",
+        "sourceFiles": [path.name for path in files],
+        "coverage": "Lower 48",
+        "resolution": "Native GRIB2 grid rendered to georeferenced frame",
+        "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+        "products": products,
+    }
+    manifest_path = args.output / "manifest.json"
+    prior_runs = []
+    if manifest_path.exists():
+        try:
+            prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if float(prior_manifest.get("schema", 0)) >= 2 and isinstance(prior_manifest.get("runs"), list):
+                prior_runs = [item for item in prior_manifest["runs"] if item.get("id") != run_id]
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            prior_runs = []
+    manifest = {
+        "schema": 2,
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "modelId": model_id,
+        "modelLabel": model_label,
+        "coverage": "Lower 48",
+        "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+        "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {sum(len(product['frames']) for product in products)} frames across {len(products)} products to {run_dir}")
+    print(f"Wrote manifest with {len(manifest['runs'])} run(s): {manifest_path}")
 
 
 if __name__ == "__main__":
