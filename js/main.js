@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
-import { forecastForLocation, nwsAlertsByPoint, nwsCurrentObservationByPoint } from './api.js';
-import { renderMeteogram } from './chart.js';
-import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
+import { nwsAlertsByPoint, nwsCurrentObservationByPoint } from './api.js?v=20261229-forecast-2';
+import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
+import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js?v=20261229-forecast-2';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
@@ -166,7 +166,7 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;');
 }
 
-function renderCurrent(data, observation = null) {
+function renderCurrent(data, observation = null, sourceLabel = 'Open-Meteo current model') {
   const current = data.current || {};
   const liveObservation = Number.isFinite(Number(observation?.temperatureF)) ? observation : null;
   const temperature = liveObservation ? Number(liveObservation.temperatureF) : Number(current.temperature_2m);
@@ -184,7 +184,7 @@ function renderCurrent(data, observation = null) {
       : 'latest available cycle';
     elements.currentUpdated.textContent = liveObservation
       ? `${liveObservation.sourceLabel} · ${liveObservation.stationName} · ${stamp}`
-      : `Open-Meteo current model · ${stamp}`;
+      : `${sourceLabel} · ${stamp}`;
   }
   if (elements.currentIconLarge) {
     elements.currentIconLarge.innerHTML = weatherIconMarkup({
@@ -195,6 +195,20 @@ function renderCurrent(data, observation = null) {
       iconUrl: liveObservation?.iconUrl
     }, 'weather-icon-svg weather-icon-svg--large');
   }
+}
+
+function renderCurrentFromSource(model, observation = null) {
+  const firstHour = model?.hourly?.[0] || {};
+  renderCurrent({
+    current: {
+      temperature_2m: firstHour.temp,
+      apparent_temperature: firstHour.apparentTemp,
+      wind_speed_10m: firstHour.windSpeedMph,
+      weather_code: firstHour.weatherCode,
+      is_day: firstHour.isDay,
+      time: firstHour.timestamp
+    }
+  }, observation, model?.sourceLabel || 'Selected forecast source');
 }
 
 function etFilterDaily(daily) {
@@ -562,25 +576,27 @@ async function updateLocation(place) {
 
   setStatus('Loading forecast, current observation, and alerts…');
   try {
-    const [meteogramForecast, alerts, observation] = await Promise.all([
-      forecastForLocation(place.lat, place.lon),
+    const [alertsResult, observationResult] = await Promise.allSettled([
       nwsAlertsByPoint(place.lat, place.lon),
       nwsCurrentObservationByPoint(place.lat, place.lon)
     ]);
-    latestMeteogramForecast = meteogramForecast;
+    const alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : [];
+    const observation = observationResult.status === 'fulfilled' ? observationResult.value : null;
 
     if (requestId !== locationRequestId) return;
 
-    renderCurrent(meteogramForecast, observation);
-    renderMeteogram('meteogram', meteogramForecast.hourly, Number(elements.meteogramRange.value));
     renderAlerts(alerts);
 
     await loadSourceForecast(place, selectedForecastSource, { showLoading: true, requestId });
     if (requestId !== locationRequestId) return;
 
+    latestMeteogramForecast = latestSourceForecast;
+    renderCurrentFromSource(latestSourceForecast, observation);
+    renderMeteogram('meteogram', latestMeteogramForecast.hourly, Number(elements.meteogramRange.value));
+
     lastEtDateKey = getEtDateKey();
     lastEtHourKey = getEtHourKey();
-    setStatus(`Updated ${place.name}`);
+    setStatus(`Updated ${place.name} · ${latestSourceForecast.sourceLabel}`);
   } catch (error) {
     setStatus(`Unable to load all weather data: ${error.message}`, true);
   }

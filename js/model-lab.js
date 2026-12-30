@@ -22,6 +22,7 @@ const VARIABLES = {
 const COLORS = { noaa: '#f2f5f7', gfs: '#5398c6', rrfs: '#64988a', ecmwf: '#a98cdb', aifs: '#e3b878', aigfs: '#47b8c8', nbm: '#e58e62' };
 const elements = {
   status: document.getElementById('modelStatus'),
+  backendStatus: document.getElementById('modelBackendStatus'),
   locationName: document.getElementById('modelLocationName'),
   sidebarLocation: document.getElementById('modelSidebarLocation'),
   searchInput: document.getElementById('modelLocationSearch'),
@@ -238,6 +239,17 @@ function showMode(mode) {
 }
 
 const artifactManifest = await loadModelRunManifest();
+
+if (elements.backendStatus) {
+  if (artifactManifest?.runs?.length) {
+    const runCount = artifactManifest.runs.length;
+    elements.backendStatus.classList.add('is-artifact');
+    elements.backendStatus.textContent = `Fixed-cycle artifact catalog active · ${runCount} reviewed model run${runCount === 1 ? '' : 's'} available.`;
+  } else {
+    elements.backendStatus.classList.add('is-live');
+    elements.backendStatus.textContent = 'Live grid preview active · this build has no published fixed-cycle GRIB2 artifacts, so the map uses provider-managed latest fields and a regular browser grid.';
+  }
+}
 
 setupSearch({
   input: elements.searchInput,

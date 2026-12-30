@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261229-model-runs-1" />
+    <link rel="stylesheet" href="styles.css?v=20261229-model-runs-2" />
   </head>
   <body>
     <div class="app-shell">
@@ -76,6 +76,8 @@
             <button class="model-mode is-active" type="button" data-mode="map" aria-pressed="true">Map</button>
             <button class="model-mode" type="button" data-mode="compare" aria-pressed="false">Compare</button>
           </section>
+
+          <p id="modelBackendStatus" class="model-backend-status" role="status">Live grid preview active. Fixed-cycle model files have not been published to this build yet.</p>
 
           <section id="spatialViewPanel" class="model-viewer" aria-labelledby="spatialViewerTitle">
             <div class="model-toolbar">
@@ -144,6 +146,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/model-lab.js?v=20261229-model-runs-2"></script>
+    <script type="module" src="js/model-lab.js?v=20261229-model-runs-3"></script>
   </body>
 </html>

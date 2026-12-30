@@ -6,10 +6,26 @@ function colorToken(name, fallback) {
 }
 
 export function renderMeteogram(canvasId, hourly, spanHours = 48) {
-  const labels = hourly.time.slice(0, spanHours).map((t) => new Date(t).toLocaleString([], { hour: 'numeric', weekday: 'short' }));
-  const tempData = hourly.temperature_2m.slice(0, spanHours);
-  const precipData = hourly.precipitation_probability.slice(0, spanHours);
-  const windData = hourly.wind_speed_10m.slice(0, spanHours);
+  const series = Array.isArray(hourly)
+    ? hourly.map((item) => ({
+      timestamp: item.timestamp,
+      temperature: item.temp,
+      precipitation: item.precipChance,
+      wind: item.windSpeedMph
+    }))
+    : (hourly?.time || []).map((timestamp, index) => ({
+      timestamp: Number(timestamp) * 1000,
+      temperature: hourly.temperature_2m?.[index],
+      precipitation: hourly.precipitation_probability?.[index],
+      wind: hourly.wind_speed_10m?.[index]
+    }));
+  if (!series.length) return;
+
+  const visibleSeries = series.slice(0, spanHours);
+  const labels = visibleSeries.map((item) => new Date(item.timestamp).toLocaleString([], { hour: 'numeric', weekday: 'short' }));
+  const tempData = visibleSeries.map((item) => item.temperature ?? null);
+  const precipData = visibleSeries.map((item) => item.precipitation ?? null);
+  const windData = visibleSeries.map((item) => item.wind ?? null);
 
   const ctx = document.getElementById(canvasId);
   if (!ctx) return;

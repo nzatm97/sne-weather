@@ -1,4 +1,4 @@
-import { geocodePlaces } from './api.js';
+import { geocodePlaces } from './api.js?v=20261229-forecast-2';
 
 const RECENTS_KEY = 'recentSearches';
 
@@ -9,6 +9,7 @@ export function loadRecentSearches() {
     return [];
   }
 }
+
 
 export function saveRecentSearch(place) {
   const recents = loadRecentSearches().filter((entry) => entry.name !== place.name);
@@ -63,4 +64,3 @@ export function setupSearch({ input, resultsList, onSelect, onError }) {
     }
   });
 }
-
