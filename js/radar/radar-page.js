@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js?v=20261229-radar-gl-3';
+import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-radar-gl-3';
 import { createRadarMap } from './maplibreRadarMap.js?v=20261229-radar-gl-3';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
@@ -24,6 +25,42 @@ const REGIONS = {
   }
 };
 
+const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
+
+function readActiveLocation() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVE_LOCATION_STORAGE_KEY) || 'null');
+    if (saved && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lon))) {
+      return normalizeStoredPlace({
+        name: saved.name || 'Current location',
+        stateCode: saved.stateCode || '',
+        lat: Number(saved.lat),
+        lon: Number(saved.lon)
+      });
+    }
+  } catch {
+    // Use the national view if the forecast page has no saved location.
+  }
+  return null;
+}
+
+function currentLocationRegion() {
+  const location = readActiveLocation();
+  if (!location) return null;
+  const [[south, west], [north, east]] = CONFIG.map.radarBounds;
+  const latPadding = 2.15;
+  const lonPadding = 3.05;
+  return {
+    label: `Current location · ${location.name}`,
+    bounds: [
+      [Math.max(south, location.lat - latPadding), Math.max(west, location.lon - lonPadding)],
+      [Math.min(north, location.lat + latPadding), Math.min(east, location.lon + lonPadding)]
+    ],
+    alertsArea: location.stateCode || null,
+    maxZoom: 8
+  };
+}
+
 const elements = {
   status: document.getElementById('radarPageStatus'),
   map: document.getElementById('radarPageMap'),
@@ -44,7 +81,9 @@ const elements = {
   speed: document.getElementById('radarPageSpeed'),
   opacity: document.getElementById('radarPageOpacity'),
   alertsToggle: document.getElementById('radarAlertsToggle'),
-  fullscreen: document.getElementById('radarFullscreen')
+  fullscreen: document.getElementById('radarFullscreen'),
+  currentLocation: document.getElementById('radarCurrentLocation'),
+  pseudoExit: document.getElementById('radarPseudoExit')
 };
 
 let radarMap = null;
@@ -54,7 +93,12 @@ let refreshTimer = null;
 let isLoadingRadar = false;
 let activeRegion = 'conus';
 let loadingToken = 0;
+let pseudoFullscreen = false;
 const alertCache = new Map();
+
+function getActiveRegion() {
+  return activeRegion === 'current-location' ? (currentLocationRegion() || REGIONS.conus) : REGIONS[activeRegion];
+}
 
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
@@ -143,10 +187,62 @@ function fitMapToRegion(region) {
   radarMap?.fitBounds(region.bounds, { maxZoom: region.maxZoom });
 }
 
+function nativeFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function updateFullscreenControls() {
+  const active = Boolean(nativeFullscreenElement()) || pseudoFullscreen;
+  elements.fullscreen.textContent = active ? 'Exit full screen' : 'Full screen';
+  elements.pseudoExit.hidden = !pseudoFullscreen;
+}
+
+async function exitFullscreen() {
+  if (nativeFullscreenElement()) {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+  pseudoFullscreen = false;
+  elements.stage.classList.remove('is-pseudo-fullscreen');
+  document.documentElement.classList.remove('snez-pseudo-fullscreen');
+  document.body.classList.remove('snez-pseudo-fullscreen');
+  updateFullscreenControls();
+  window.setTimeout(() => radarMap?.resize(), 80);
+}
+
+async function enterFullscreen() {
+  if (nativeFullscreenElement() || pseudoFullscreen) return exitFullscreen();
+  try {
+    if (elements.stage.requestFullscreen) {
+      await elements.stage.requestFullscreen();
+    } else if (elements.stage.webkitRequestFullscreen) {
+      elements.stage.webkitRequestFullscreen();
+    } else {
+      throw new Error('Native fullscreen is unavailable.');
+    }
+    // Some mobile Safari builds expose the method but do not actually enter
+    // element fullscreen. Give the browser one event turn, then use the fixed
+    // viewport fallback if no fullscreen element exists.
+    await new Promise((resolve) => window.setTimeout(resolve, 60));
+    if (!nativeFullscreenElement()) throw new Error('Native fullscreen did not activate.');
+    updateFullscreenControls();
+  } catch {
+    // iOS Safari often exposes no usable element fullscreen API. The fixed
+    // layout fallback still gives the map a true viewport-sized workspace.
+    pseudoFullscreen = true;
+    elements.stage.classList.add('is-pseudo-fullscreen');
+    document.documentElement.classList.add('snez-pseudo-fullscreen');
+    document.body.classList.add('snez-pseudo-fullscreen');
+    updateFullscreenControls();
+    window.setTimeout(() => radarMap?.resize(), 80);
+  }
+}
+
 async function loadRadar({ force = false, preserveTime = false, fit = false } = {}) {
   if (!(await ensureMap())) return;
   const token = ++loadingToken;
-  const region = REGIONS[activeRegion];
+  const region = getActiveRegion();
   if (fit) fitMapToRegion(region);
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
@@ -195,6 +291,21 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
 
 elements.region.addEventListener('change', () => {
   activeRegion = elements.region.value;
+  if (activeRegion === 'current-location' && !currentLocationRegion()) {
+    activeRegion = 'conus';
+    elements.region.value = 'conus';
+    setStatus('Choose a location on the Forecast page first, then return to use Current location.', true);
+    return;
+  }
+  loadRadar({ preserveTime: true, fit: true });
+});
+elements.currentLocation.addEventListener('click', () => {
+  if (!currentLocationRegion()) {
+    setStatus('Choose a location on the Forecast page first, then return to use Current location.', true);
+    return;
+  }
+  activeRegion = 'current-location';
+  elements.region.value = activeRegion;
   loadRadar({ preserveTime: true, fit: true });
 });
 elements.prev.addEventListener('click', async () => { radarController?.pause(); await radarController?.step(-1); });
@@ -208,17 +319,23 @@ elements.play.addEventListener('click', () => {
 elements.speed.addEventListener('change', () => radarController?.setSpeed(Number(elements.speed.value)));
 elements.opacity.addEventListener('input', () => radarMap?.setOpacity(Number(elements.opacity.value)));
 elements.alertsToggle.addEventListener('change', () => radarMap?.setAlertsVisible(elements.alertsToggle.checked));
-elements.fullscreen.addEventListener('click', async () => {
-  if (document.fullscreenElement) await document.exitFullscreen();
-  else if (elements.stage.requestFullscreen) await elements.stage.requestFullscreen();
-  radarMap?.resize();
-});
+elements.fullscreen.addEventListener('click', enterFullscreen);
+elements.pseudoExit.addEventListener('click', exitFullscreen);
 document.addEventListener('fullscreenchange', () => {
-  elements.fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  updateFullscreenControls();
+  window.setTimeout(() => radarMap?.resize(), 80);
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  updateFullscreenControls();
   window.setTimeout(() => radarMap?.resize(), 80);
 });
 window.addEventListener('resize', () => radarMap?.resize());
 document.addEventListener('visibilitychange', () => { if (document.hidden) radarController?.pause(); });
 
 refreshTimer = window.setInterval(() => loadRadar({ force: true, preserveTime: true }), 5 * 60 * 1000);
+if (currentLocationRegion()) {
+  activeRegion = 'current-location';
+  elements.region.value = activeRegion;
+}
+updateFullscreenControls();
 loadRadar({ fit: true });

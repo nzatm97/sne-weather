@@ -63,7 +63,7 @@ export async function geocodePlaces(query) {
   const normalized = query.trim().toLowerCase();
   if (normalized.length < 2) return [];
 
-  const cached = getCached('geocode', normalized, CONFIG.cacheTtlMs.geocode);
+  const cached = getCached('geocode-v2', normalized, CONFIG.cacheTtlMs.geocode);
   if (cached) return cached;
 
   const params = new URLSearchParams({
@@ -79,14 +79,48 @@ export async function geocodePlaces(query) {
     headers: { 'Accept-Language': 'en', 'User-Agent': 'sne-weather-dashboard' }
   });
 
-  const places = data.map((entry) => ({
-    name: entry.display_name,
-    lat: Number(entry.lat),
-    lon: Number(entry.lon)
-  }));
+  const places = data.map((entry) => {
+    const address = entry.address || {};
+    const rawStateCode = address.state_code || address['ISO3166-2-lvl4'] || address['ISO3166-2-lvl3'] || '';
+    const stateCodeMatch = String(rawStateCode).match(/(?:US[-_])?([A-Z]{2})$/i);
+    const stateCode = stateCodeMatch?.[1]?.toUpperCase() || stateAbbreviation(address.state);
+    const locality = address.city
+      || address.town
+      || address.village
+      || address.municipality
+      || address.hamlet
+      || address.locality
+      || String(entry.display_name || '').split(',')[0].trim();
+    const cleanLocality = String(locality || '').replace(/\s+County$/i, '').trim();
+    const name = cleanLocality && stateCode
+      ? `${cleanLocality}, ${stateCode}`
+      : cleanLocality || stateCode || String(entry.display_name || '').split(',').slice(0, 2).join(',').trim();
+    return {
+      name,
+      stateCode,
+      lat: Number(entry.lat),
+      lon: Number(entry.lon)
+    };
+  });
 
-  setCached('geocode', normalized, places);
+  setCached('geocode-v2', normalized, places);
   return places;
+}
+
+function stateAbbreviation(state = '') {
+  const abbreviations = {
+    alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO',
+    connecticut: 'CT', delaware: 'DE', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID',
+    illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY', louisiana: 'LA',
+    maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS',
+    missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH',
+    'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC',
+    'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA',
+    'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN',
+    texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA', washington: 'WA',
+    'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY', 'district of columbia': 'DC'
+  };
+  return abbreviations[String(state).trim().toLowerCase()] || '';
 }
 
 export async function forecastForLocation(lat, lon) {

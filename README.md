@@ -10,7 +10,7 @@ A static, multi-page weather workspace for GitHub Pages with a responsive foreca
   - Location search + recent searches
   - NWS-backed current conditions, hourly forecast, five-day outlook, alerts, and forecast story
   - Clickable daily cards with a dedicated forecast-detail dialog and hourly chart
-  - Dedicated NOAA/NWS MRMS radar workspace with a Lower 48 overview, viewport-aware zoom detail, composite-reflectivity animation, four-hour history, data-age indicators, opacity, NWS alert polygons, and a lightweight forecast-page radar preview
+  - Dedicated NOAA/NWS MRMS radar workspace with a Lower 48 overview, current-location quick zoom, viewport-aware detail, composite-reflectivity animation, four-hour history, data-age indicators, opacity, and NWS alert polygons
 - **Model Lab:** selectable NWS/NDFD, GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM fields with forecast-hour controls, surface and pressure-level products, Canvas-rendered interpolated fills, labeled contours, wind vectors, plus live point comparisons using normalized provider adapters, selectable variables, metadata, charts, and explicit source/error states
 - **Connecticut Watershed Explorer:** live CT DEEP / USGS ArcGIS layers for major and subregional basins, municipalities, rivers, deduplicated labels, popups, PNG export, and print/PDF output
 

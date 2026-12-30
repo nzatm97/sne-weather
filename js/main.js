@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { nwsAlertsByPoint, nwsCurrentObservationByPoint } from './api.js?v=20261229-forecast-2';
 import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
-import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js?v=20261229-forecast-2';
+import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
@@ -50,7 +50,7 @@ function loadActiveLocation() {
   try {
     const saved = JSON.parse(localStorage.getItem(ACTIVE_LOCATION_STORAGE_KEY) || 'null');
     if (saved && typeof saved.name === 'string' && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lon))) {
-      return { name: saved.name, lat: Number(saved.lat), lon: Number(saved.lon) };
+      return normalizeStoredPlace({ name: saved.name, stateCode: saved.stateCode, lat: Number(saved.lat), lon: Number(saved.lon) });
     }
   } catch {
     // Ignore malformed preference data and return to the safe default.
@@ -568,7 +568,7 @@ function startEtBoundaryWatch() {
 
 async function updateLocation(place) {
   const requestId = ++locationRequestId;
-  activeLocation = place;
+  activeLocation = normalizeStoredPlace(place);
   localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(place));
   elements.currentPlace.textContent = place.name;
   saveRecentSearch(place);

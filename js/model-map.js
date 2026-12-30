@@ -201,6 +201,18 @@ function imageCoordinates(bounds) {
   return [[west, north], [east, north], [east, south], [west, south]];
 }
 
+function domainMaskData(bounds) {
+  const [[south, west], [north, east]] = bounds;
+  const outer = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+  // Reverse the inner ring so GeoJSON treats the model domain as a hole.
+  const inner = [[west, south], [west, north], [east, north], [east, south], [west, south]];
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'Polygon', coordinates: [outer, inner] }
+  };
+}
+
 function mapStyle() {
   return {
     version: 8,
@@ -211,20 +223,35 @@ function mapStyle() {
         tileSize: 256,
         maxzoom: 19,
         attribution: '&copy; OpenStreetMap contributors'
+      },
+      'snezweather-model-domain-mask': {
+        type: 'geojson',
+        data: domainMaskData(REGIONS.lower48.bounds)
       }
     },
-    layers: [{
-      id: 'snezweather-model-basemap',
-      type: 'raster',
-      source: 'osm',
-      paint: {
-        'raster-saturation': -0.72,
-        'raster-brightness-min': 0.04,
-        'raster-brightness-max': 0.72,
-        'raster-contrast': 0.08,
-        'raster-fade-duration': 0
+    layers: [
+      {
+        id: 'snezweather-model-basemap',
+        type: 'raster',
+        source: 'osm',
+        paint: {
+          'raster-saturation': -0.72,
+          'raster-brightness-min': 0.04,
+          'raster-brightness-max': 0.72,
+          'raster-contrast': 0.08,
+          'raster-fade-duration': 0
+        }
+      },
+      {
+        id: 'snezweather-model-domain-mask',
+        type: 'fill',
+        source: 'snezweather-model-domain-mask',
+        paint: {
+          'fill-color': '#101c2b',
+          'fill-opacity': 0.82
+        }
       }
-    }]
+    ]
   };
 }
 
@@ -615,6 +642,8 @@ export function createModelViewer({
     zoom: 3.65,
     minZoom: 3,
     maxZoom: 10,
+    maxBounds: mapBounds(REGIONS.lower48.bounds),
+    maxBoundsViscosity: 1,
     dragRotate: false,
     pitchWithRotate: false,
     attributionControl: true
@@ -635,6 +664,19 @@ export function createModelViewer({
   const artifactImageCache = new Map();
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
+
+  function currentDomainBounds() {
+    if (currentRun?.sourceMode === 'artifact' && Array.isArray(currentRun.bounds)) {
+      const [west, south, east, north] = currentRun.bounds.map(Number);
+      return [[south, west], [north, east]];
+    }
+    return REGIONS[currentRegion]?.bounds || REGIONS.lower48.bounds;
+  }
+
+  function updateDomainMask() {
+    const source = map.getSource('snezweather-model-domain-mask');
+    if (source) source.setData(domainMaskData(currentDomainBounds()));
+  }
 
   function updateTitle() {
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
@@ -876,6 +918,10 @@ export function createModelViewer({
 
   map.on('load', () => {
     map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
+    // Keep the national overview as the minimum camera extent. Users can
+    // zoom in to inspect a field, but cannot pan out into an empty grey frame.
+    map.setMinZoom(Math.max(3, map.getZoom()));
+    updateDomainMask();
     resolveMapReady(map);
     updateMarker();
     updateTitle();
@@ -901,6 +947,7 @@ export function createModelViewer({
       currentModel = modelId;
       currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
       fieldData = null;
+      updateDomainMask();
       if (currentRun.sourceMode === 'artifact') map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
       updateField(currentHour);
       return currentRun.id;
@@ -913,6 +960,7 @@ export function createModelViewer({
     },
     setRegion(regionId) {
       currentRegion = REGIONS[regionId] ? regionId : 'lower48';
+      updateDomainMask();
       map.fitBounds(mapBounds(REGIONS[currentRegion].bounds), { padding: 20, duration: 0 });
       if (currentRun.sourceMode !== 'artifact') fieldData = null;
       updateField(currentHour);
@@ -940,6 +988,7 @@ export function createModelViewer({
     setRun(runId) {
       if (runId === LIVE_MODEL_RUN_ID) currentRun = getLiveRunOption(currentModel);
       else currentRun = getArtifactRuns(artifactManifest, currentModel).find((run) => run.id === runId) || currentRun;
+      updateDomainMask();
       updateTitle();
       updateField(currentHour);
       return currentRun.id;

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build reviewable, georeferenced model frames from local GRIB2 files.
 
-This is intentionally a local, read-only build step. It does not download,
-upload, publish, or modify production data. Point it at a locally available
+This is intentionally a local build step. It does not download, upload,
+publish, or modify production data. Point it at a locally available
 NOAA/NCEP GRIB2 file or directory of forecast-hour files after installing the
 scientific Python stack separately.
 
@@ -29,7 +29,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -342,6 +344,37 @@ def input_files(path: Path):
     raise SystemExit(f"Input must be a GRIB2 file or a directory containing GRIB2 files: {path}")
 
 
+def atomic_write_json(path: Path, payload):
+    """Replace a manifest in one filesystem operation after it is complete."""
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary_path = Path(handle.name)
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path and temporary_path.exists():
+            temporary_path.unlink()
+
+
+def promote_run(staging_dir: Path, run_dir: Path):
+    """Promote completed frame files without exposing a half-written run."""
+    run_dir.mkdir(parents=True, exist_ok=True)
+    for frame_path in staging_dir.iterdir():
+        os.replace(frame_path, run_dir / frame_path.name)
+    staging_dir.rmdir()
+
+
 def main():
     args = parse_args()
     files = input_files(args.input)
@@ -353,24 +386,31 @@ def main():
     cycle_dt = parse_cycle(args.cycle)
     run_id = slug(f"{model_id}-{args.cycle}" if args.cycle else f"{model_id}-local-run")
     run_dir = args.output / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
+    staging_dir = Path(tempfile.mkdtemp(prefix=f".{run_id}.", dir=args.output))
     product_frames = {product_id: [] for product_id in PRODUCTS}
 
-    for path in files:
-        dataset = crop_to_lower48(open_grib(xr, path), np)
-        hour = forecast_hour(path, dataset, np)
-        valid = valid_time(dataset, cycle_dt, hour, np)
-        for product_id, config in PRODUCTS.items():
-            filename = f"{product_id}-f{hour:03d}.png"
-            output_path = run_dir / filename
-            render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
-            product_frames[product_id].append({
-                "forecastHour": hour,
-                "validTime": valid,
-                "src": f"{run_id}/{filename}",
-                "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
-            })
-        dataset.close()
+    try:
+        for path in files:
+            dataset = crop_to_lower48(open_grib(xr, path), np)
+            hour = forecast_hour(path, dataset, np)
+            valid = valid_time(dataset, cycle_dt, hour, np)
+            for product_id, config in PRODUCTS.items():
+                filename = f"{product_id}-f{hour:03d}.png"
+                output_path = staging_dir / filename
+                render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
+                product_frames[product_id].append({
+                    "forecastHour": hour,
+                    "validTime": valid,
+                    "src": f"{run_id}/{filename}",
+                    "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+                })
+            dataset.close()
+        promote_run(staging_dir, run_dir)
+    finally:
+        if staging_dir.exists():
+            for staged_file in staging_dir.iterdir():
+                staged_file.unlink()
+            staging_dir.rmdir()
 
     products = []
     for product_id, config in PRODUCTS.items():
@@ -414,7 +454,7 @@ def main():
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    atomic_write_json(manifest_path, manifest)
     print(f"Wrote {sum(len(product['frames']) for product in products)} frames across {len(products)} products to {run_dir}")
     print(f"Wrote manifest with {len(manifest['runs'])} run(s): {manifest_path}")
 

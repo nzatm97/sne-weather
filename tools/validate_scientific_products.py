@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Validate a generated SnezWeather model-product catalog before publication.
+
+The validator is intentionally local. It checks the manifest contract, frame
+paths, PNG signatures, duplicate forecast hours, and the absence of raw GRIB2
+files in the website-facing output directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("assets/model-products"))
+    return parser.parse_args()
+
+
+def fail(errors: list[str], message: str):
+    errors.append(message)
+
+
+def main() -> int:
+    args = parse_args()
+    root = args.root.resolve()
+    manifest_path = root / "manifest.json"
+    errors: list[str] = []
+
+    if not manifest_path.is_file():
+        fail(errors, f"Missing manifest: {manifest_path}")
+    else:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            fail(errors, f"Could not read manifest: {exc}")
+            manifest = {}
+
+        if float(manifest.get("schema", 0) or 0) < 2:
+            fail(errors, "Manifest schema must be 2 or newer.")
+        runs = manifest.get("runs")
+        if not isinstance(runs, list) or not runs:
+            fail(errors, "Manifest must contain at least one run.")
+        else:
+            run_ids = [run.get("id") for run in runs]
+            if len(run_ids) != len(set(run_ids)):
+                fail(errors, "Manifest contains duplicate run IDs.")
+
+            for run in runs:
+                run_id = run.get("id", "<unnamed run>")
+                products = run.get("products")
+                if not isinstance(products, list) or not products:
+                    fail(errors, f"{run_id}: no products published.")
+                    continue
+                for product in products:
+                    product_id = product.get("id", "<unnamed product>")
+                    frames = product.get("frames")
+                    if not isinstance(frames, list) or not frames:
+                        fail(errors, f"{run_id}/{product_id}: no frames published.")
+                        continue
+                    hours = []
+                    for frame in frames:
+                        hour = frame.get("forecastHour")
+                        source = frame.get("src")
+                        if not isinstance(hour, (int, float)):
+                            fail(errors, f"{run_id}/{product_id}: invalid forecast hour {hour!r}.")
+                        else:
+                            hours.append(int(hour))
+                        if not isinstance(source, str) or not source:
+                            fail(errors, f"{run_id}/{product_id}: frame is missing src.")
+                            continue
+                        frame_path = (root / source).resolve()
+                        try:
+                            frame_path.relative_to(root)
+                        except ValueError:
+                            fail(errors, f"{run_id}/{product_id}: frame escapes product root: {source}")
+                            continue
+                        if not frame_path.is_file():
+                            fail(errors, f"{run_id}/{product_id}: missing frame {source}")
+                            continue
+                        try:
+                            signature = frame_path.read_bytes()[:8]
+                        except OSError as exc:
+                            fail(errors, f"{run_id}/{product_id}: could not read {source}: {exc}")
+                            continue
+                        if signature != b"\x89PNG\r\n\x1a\n":
+                            fail(errors, f"{run_id}/{product_id}: frame is not a PNG: {source}")
+                    if len(hours) != len(set(hours)):
+                        fail(errors, f"{run_id}/{product_id}: duplicate forecast hours.")
+
+    raw_files = [path for path in root.rglob("*") if path.is_file() and ".grib" in path.name.lower()]
+    if raw_files:
+        fail(errors, "Raw GRIB2 files must not be published under assets/model-products: "
+             + ", ".join(str(path.relative_to(root)) for path in raw_files))
+
+    if errors:
+        print("Scientific product validation failed:")
+        for error in errors:
+            print(f"- {error}")
+        return 1
+
+    run_count = len(manifest.get("runs", []))
+    frame_count = sum(
+        len(product.get("frames", []))
+        for run in manifest.get("runs", [])
+        for product in run.get("products", [])
+    )
+    print(f"Scientific product validation passed: {run_count} run(s), {frame_count} frame(s).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

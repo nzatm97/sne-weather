@@ -3136,6 +3136,33 @@ body {
   min-height: 100vh;
 }
 
+html.snez-pseudo-fullscreen,
+body.snez-pseudo-fullscreen {
+  overflow: hidden;
+}
+
+.radar-map-stage.is-pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  border-radius: 0;
+}
+
+.radar-map-stage.is-pseudo-fullscreen .radar-page-map {
+  height: 100dvh;
+  min-height: 100dvh;
+}
+
+.radar-pseudo-exit {
+  position: absolute;
+  top: .8rem;
+  right: .8rem;
+  z-index: 700;
+}
+
 .mobile-header {
   display: none;
 }
@@ -3269,14 +3296,14 @@ body {
 .model-map-stage {
   position: relative;
   min-height: 500px;
-  background: #1b3a52;
+  background: #101c2b;
 }
 
 .model-map {
   width: 100%;
   height: min(62vh, 620px);
   min-height: 420px;
-  background: #274663;
+  background: #101c2b;
 }
 
 .model-science-canvas {

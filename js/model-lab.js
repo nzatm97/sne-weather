@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
+import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
 import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261229-model-runs-2';
@@ -73,7 +73,7 @@ function loadActiveLocation() {
   try {
     const saved = JSON.parse(localStorage.getItem(ACTIVE_LOCATION_STORAGE_KEY) || 'null');
     if (saved && typeof saved.name === 'string' && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lon))) {
-      return { name: saved.name, lat: Number(saved.lat), lon: Number(saved.lon) };
+      return normalizeStoredPlace({ name: saved.name, stateCode: saved.stateCode, lat: Number(saved.lat), lon: Number(saved.lon) });
     }
   } catch {
     // Use the safe configured location when storage is malformed.
@@ -91,7 +91,7 @@ function setStatus(message, isError = false) {
 }
 
 function setLocation(place) {
-  activeLocation = { name: place.name, lat: Number(place.lat), lon: Number(place.lon) };
+  activeLocation = normalizeStoredPlace({ name: place.name, stateCode: place.stateCode, lat: Number(place.lat), lon: Number(place.lon) });
   localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(activeLocation));
   saveRecentSearch(activeLocation);
   elements.locationName.textContent = activeLocation.name;
@@ -112,7 +112,10 @@ function renderSpatialModelOptions() {
 }
 
 function renderSpatialRunOptions(modelId = elements.spatialModel.value, manifest = null) {
-  elements.spatialRun.innerHTML = getModelRunOptions(modelId, manifest).map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
+  const options = getModelRunOptions(modelId, manifest);
+  elements.spatialRun.innerHTML = options.map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
+  const preferred = options.find((run) => run.sourceMode === 'artifact') || options[0];
+  if (preferred) elements.spatialRun.value = preferred.id;
 }
 
 function updateTimelineValue(value = elements.spatialHour.value) {
@@ -261,7 +264,10 @@ setupSearch({
 setLocation(activeLocation);
 renderCatalog();
 renderSpatialModelOptions();
-elements.spatialModel.value = 'aigfs';
+// Start with the locally reviewed GFS catalog when it is available. This keeps
+// the first map view deterministic and avoids spending a live-provider request
+// before the visitor chooses another model.
+elements.spatialModel.value = 'gfs';
 renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;

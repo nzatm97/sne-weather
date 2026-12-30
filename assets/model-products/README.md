@@ -19,3 +19,13 @@ run metadata identifies the source cycle and geographic coverage so that the
 browser can distinguish a fixed scientific artifact from the live provider
 fallback. Future processing automation can replace this directory with the
 same manifest contract without requiring a Model Lab frontend rewrite.
+
+Before a catalog is reviewed for commit, run:
+
+```bash
+python3 tools/validate_scientific_products.py --root assets/model-products
+```
+
+The builder renders each run in a temporary directory and atomically replaces
+the manifest only after all frames finish. That keeps the browser from seeing
+a half-written catalog during a local rebuild.
