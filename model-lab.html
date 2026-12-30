@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261230-radar-status-1" />
+    <link rel="stylesheet" href="styles.css?v=20261230-model-scalar-probe-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -100,6 +100,12 @@
               <div id="modelMap" class="model-map" role="application" aria-label="Interactive numerical weather model field map"></div>
               <button id="modelPseudoExit" class="btn btn-ghost model-pseudo-exit" type="button" hidden>Exit full screen</button>
               <div class="map-readout"><strong id="spatialTime">Forecast hour +0</strong><span id="spatialMapStatus">Loading the latest available model guidance…</span></div>
+              <div class="model-location-probe" aria-live="polite" aria-label="Model value at selected location">
+                <p class="eyebrow">At selected location</p>
+                <strong id="spatialProbeTitle">Hartford, CT</strong>
+                <span id="spatialProbeValue">Loading…</span>
+                <small id="spatialProbeMeta">Reading the published model grid…</small>
+              </div>
               <div class="map-legend" aria-label="Model field legend"><span id="spatialLegendUnit">°F</span><div class="map-legend__bar"></div><div id="spatialLegendLabels" class="map-legend__labels"><span>-10</span><span>20</span><span>50</span><span>80</span></div></div>
             </div>
             <div class="model-timeline">
@@ -148,6 +154,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/model-lab.js?v=20261230-model-sidecar-wind-1"></script>
+    <script type="module" src="js/model-lab.js?v=20261230-model-scalar-probe-1"></script>
   </body>
 </html>

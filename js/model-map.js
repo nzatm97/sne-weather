@@ -193,6 +193,61 @@ function formatValue(value, field) {
   return `${value.toFixed(field.decimals)} ${field.unit}`;
 }
 
+function axisBracket(axis, coordinate) {
+  if (!Array.isArray(axis) || axis.length < 2 || !Number.isFinite(Number(coordinate))) return null;
+  const values = axis.map(Number);
+  if (values.some((value) => !Number.isFinite(value))) return null;
+  const target = Number(coordinate);
+  const ascending = values[values.length - 1] >= values[0];
+  const lowValue = ascending ? values[0] : values[values.length - 1];
+  const highValue = ascending ? values[values.length - 1] : values[0];
+  if (target < lowValue || target > highValue) return null;
+
+  let low = 0;
+  let high = values.length - 1;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    const beforeTarget = ascending ? values[middle] <= target : values[middle] >= target;
+    if (beforeTarget) low = middle;
+    else high = middle;
+  }
+  const denominator = values[high] - values[low];
+  const fraction = denominator === 0 ? 0 : clamp((target - values[low]) / denominator, 0, 1);
+  return { low, high, fraction };
+}
+
+function scalarGridValue(grid, index) {
+  const raw = Number(grid?.values?.[index]);
+  const missing = Number(grid?.missingValue);
+  if (!Number.isFinite(raw) || (Number.isFinite(missing) && raw === missing)) return null;
+  const scale = Number.isFinite(Number(grid?.scale)) ? Number(grid.scale) : 1;
+  const offset = Number.isFinite(Number(grid?.offset)) ? Number(grid.offset) : 0;
+  const value = (raw * scale) + offset;
+  return Number.isFinite(value) ? value : null;
+}
+
+function interpolateScalarGrid(payload, latitude, longitude) {
+  const grid = payload?.fields?.scalarGrid;
+  const rows = Number(grid?.rows);
+  const columns = Number(grid?.columns);
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 2 || columns < 2) return null;
+  if (!Array.isArray(grid.values) || grid.values.length < rows * columns) return null;
+  const row = axisBracket(grid.latitudes, latitude);
+  const column = axisBracket(grid.longitudes, longitude);
+  if (!row || !column) return null;
+  const index = (row.low * columns) + column.low;
+  const values = [
+    scalarGridValue(grid, index),
+    scalarGridValue(grid, (row.low * columns) + column.high),
+    scalarGridValue(grid, (row.high * columns) + column.low),
+    scalarGridValue(grid, (row.high * columns) + column.high)
+  ];
+  if (values.some((value) => !Number.isFinite(value))) return null;
+  const top = values[0] + ((values[1] - values[0]) * column.fraction);
+  const bottom = values[2] + ((values[3] - values[2]) * column.fraction);
+  return top + ((bottom - top) * row.fraction);
+}
+
 function modelLabel(modelId) {
   return SUPPORTED_MAP_MODELS.find((model) => model.id === modelId)?.label || modelId;
 }
@@ -641,7 +696,8 @@ export function createModelViewer({
   mapElement, statusElement, timeElement, titleElement, sourceNoteElement,
   legendUnitElement, legendLabelsElement, runLabelElement, validTimeElement,
   coverageElement, resolutionElement, runNoteElement, timelineScaleElement,
-  timelineValueElement, hourInputElement, initialModel = 'ndfd', artifactManifest = null
+  timelineValueElement, hourInputElement, probeTitleElement, probeValueElement,
+  probeMetaElement, initialModel = 'ndfd', artifactManifest = null
 }) {
   if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -680,8 +736,11 @@ export function createModelViewer({
   let currentOpacity = .82;
   const artifactImageCache = new Map();
   const artifactWindCache = new Map();
+  const artifactScalarCache = new Map();
   let artifactWindPayload = null;
+  let artifactScalarPayload = null;
   let artifactWindToken = 0;
+  let artifactScalarToken = 0;
   let artifactWindDrawQueued = false;
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
@@ -896,10 +955,53 @@ export function createModelViewer({
     });
   }
 
+  function selectedLocationLabel() {
+    return viewerLocation.name || 'Selected location';
+  }
+
+  function setLocationProbe(field, value, note = '') {
+    if (probeTitleElement) probeTitleElement.textContent = selectedLocationLabel();
+    if (probeValueElement) probeValueElement.textContent = Number.isFinite(value) ? formatValue(value, field) : 'Unavailable';
+    if (probeMetaElement) probeMetaElement.textContent = note || `${field.label} · select a reviewed fixed run for a native-grid value`;
+  }
+
+  function updateLocationProbeFromScalar(field = FIELD_CONFIG[currentProduct]) {
+    if (!artifactScalarPayload) {
+      setLocationProbe(field, null, `${field.label} · waiting for the published scalar grid`);
+      return;
+    }
+    const value = interpolateScalarGrid(artifactScalarPayload, viewerLocation.lat, viewerLocation.lon);
+    const unit = artifactScalarPayload?.fields?.scalarGrid?.unit || field.unit;
+    const displayField = unit === field.unit ? field : { ...field, unit };
+    setLocationProbe(displayField, value, Number.isFinite(value)
+      ? `${displayField.label} · native grid · bilinear interpolation`
+      : `${displayField.label} · selected location is outside this model grid`);
+  }
+
+  function nearestLiveLocationValue(locations, field, hour) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    locations.forEach((location) => {
+      const latitude = Number(location?.latitude);
+      const longitude = Number(location?.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      const distance = ((latitude - viewerLocation.lat) ** 2) + ((longitude - viewerLocation.lon) ** 2);
+      if (distance >= nearestDistance) return;
+      const value = valueAtHour(location, field.apiFields?.[0], hour);
+      if (!Number.isFinite(value)) return;
+      nearest = value;
+      nearestDistance = distance;
+    });
+    return nearest;
+  }
+
   function clearLayers() {
     if (map.getLayer(NDFD_LAYER_ID)) map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'none');
     if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
     clearArtifactWindOverlay();
+    artifactScalarToken += 1;
+    artifactScalarPayload = null;
+    setLocationProbe(FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature, null, 'Loading the selected location value…');
     updateBoundaryVisibility();
     renderer.clear();
   }
@@ -1047,6 +1149,33 @@ export function createModelViewer({
     }
   }
 
+  async function loadArtifactScalarData(frame, field) {
+    const token = ++artifactScalarToken;
+    const url = frame?.scalarData ? resolveArtifactUrl(frame.scalarData, artifactManifest?.manifestUrl) : null;
+    if (!url) {
+      artifactScalarPayload = null;
+      setLocationProbe(field, null, `${field.label} · this frame does not publish a scalar grid`);
+      return;
+    }
+    try {
+      let payload = artifactScalarCache.get(url);
+      if (!payload) {
+        const response = await fetch(url, { cache: 'force-cache' });
+        if (!response.ok) throw new Error(`Scalar grid request failed (${response.status})`);
+        payload = await response.json();
+        artifactScalarCache.set(url, payload);
+      }
+      if (token !== artifactScalarToken) return;
+      artifactScalarPayload = payload;
+      updateLocationProbeFromScalar(field);
+    } catch (error) {
+      if (token !== artifactScalarToken) return;
+      artifactScalarPayload = null;
+      setLocationProbe(field, null, `${field.label} · scalar grid unavailable`);
+      console.warn('Optional model scalar grid unavailable:', error);
+    }
+  }
+
   function setTimeline(maxHour = LIVE_MODEL_HORIZON_HOURS, step = LIVE_MODEL_STEP_HOURS) {
     if (hourInputElement) {
       hourInputElement.min = '0';
@@ -1136,7 +1265,7 @@ export function createModelViewer({
     ensureArtifactWindLayer();
     ensureMajorRoadLayers();
     moveRoadLayersAboveScientificField();
-    await loadArtifactWindData(frame);
+    await Promise.all([loadArtifactWindData(frame), loadArtifactScalarData(frame, field)]);
     setReadout(
       field,
       frame.forecastHour,
@@ -1181,6 +1310,10 @@ export function createModelViewer({
     renderer.setData(grid, locations, field, hour);
     const coverageNote = grid.regionId === currentRegion ? '' : ` · ${grid.region.label} coverage`;
     setTimeline(LIVE_MODEL_HORIZON_HOURS, LIVE_MODEL_STEP_HOURS);
+    const value = nearestLiveLocationValue(locations, field, hour);
+    setLocationProbe(field, value, Number.isFinite(value)
+      ? `${field.label} · nearest ${grid.region.gridStep}° browser grid point`
+      : `${field.label} · no value returned at the selected location`);
     setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length}-point field`, validTimeFromLocations(locations, hour));
   }
 
@@ -1303,6 +1436,7 @@ export function createModelViewer({
         map.setZoom(Math.max(map.getZoom(), 6));
       }
       if (map.isStyleLoaded?.()) updateDomainMask();
+      if (currentRun.sourceMode === 'artifact') updateLocationProbeFromScalar(FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature);
       updateTitle();
       if (locationChanged && currentRun.sourceMode !== 'artifact') updateField(currentHour);
     },

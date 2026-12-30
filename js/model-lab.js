@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-sidecar-wind-1';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-scalar-probe-1';
 import { loadModelRunManifest } from './model-run.js?v=20261229-model-runs-2';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
@@ -58,6 +58,9 @@ const elements = {
   spatialHour: document.getElementById('spatialHour'),
   spatialRegion: document.getElementById('spatialRegion'),
   spatialOpacity: document.getElementById('spatialOpacity'),
+  spatialProbeTitle: document.getElementById('spatialProbeTitle'),
+  spatialProbeValue: document.getElementById('spatialProbeValue'),
+  spatialProbeMeta: document.getElementById('spatialProbeMeta'),
   spatialPlay: document.getElementById('spatialPlay'),
   spatialStop: document.getElementById('spatialStop'),
   spatialPrev: document.getElementById('spatialPrev'),
@@ -369,6 +372,9 @@ viewer = createModelViewer({
   timelineScaleElement: elements.spatialTimelineScale,
   timelineValueElement: elements.spatialTimelineValue,
   hourInputElement: elements.spatialHour,
+  probeTitleElement: elements.spatialProbeTitle,
+  probeValueElement: elements.spatialProbeValue,
+  probeMetaElement: elements.spatialProbeMeta,
   locationElement: elements.locationName,
   initialModel: elements.spatialModel.value,
   artifactManifest

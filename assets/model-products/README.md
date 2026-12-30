@@ -16,8 +16,9 @@ The generator writes:
   barbs permanently baked into the PNG; and
 - a separate `scalarData` frame reference whose `fields.scalarGrid` contains
   quantized native latitude/longitude arrays and values for the displayed
-  product so a future location probe can read exact model values without
-  downloading the wind overlay payload;
+  product. Model Lab decodes this compact grid and bilinearly interpolates the
+  value at the selected WGS84 location without downloading the wind overlay
+  payload again;
 - `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
   and border asset drawn by MapLibre above the field and below place labels.
   This keeps the scientific raster and interactive geographic context in the
@@ -76,4 +77,6 @@ covers the primary temperature, pressure, height, humidity, and wind-speed
 products. Future fields can add dew point, precipitation, snow, CAPE, and
 other diagnostics when the interface has a real consumer for them. The current
 scalar sidecars already use a compact int16-plus-scale representation; a much
-larger catalog could move the same contract to binary assets later.
+larger catalog could move the same contract to binary assets later. Station
+observations and downloads are a separate planned interaction and are not
+silently added to this static catalog.

@@ -79,10 +79,18 @@ while the separate scalar sidecar's `fields.scalarGrid` contains native
 latitude/longitude arrays and quantized row-major values for the displayed
 temperature, pressure, humidity, height, or wind-speed product. This makes
 exact location probes and later dynamic labels possible without
-reverse-engineering a PNG. The browser currently consumes only `fields.wind`;
-the scalar grid is exported for the next viewer iteration and remains
-separate from the visual contract until its readout and interpolation behavior
-are implemented.
+reverse-engineering a PNG. The browser now consumes both sidecars: the
+selected-location probe decodes the quantized native grid and uses bilinear
+interpolation at the selected WGS84 latitude/longitude. It updates with the
+forecast frame and when the selected location changes. Live browser fields
+show the nearest returned browser-grid sample and label that limitation
+explicitly; they do not imply native-GRIB precision.
+
+The next interaction layer is intentionally separate: map-click inspection,
+nearest-station observations, and downloadable station/model point reports.
+Those features should be added only after the scalar probe is validated, with
+the station source, attribution, retention, and request behavior documented
+before any new external data service is introduced.
 It does not fetch, upload, publish, or alter production files. It is intentionally separate from the
 browser so a future scheduled/manual data build can be reviewed before
 generated assets are committed.
@@ -118,6 +126,14 @@ static site.
 The supplied WRF notebooks informed the map styling and field selection: geographic projections, `contourf`, labeled contours, barbs, paired products, and Skew-T conventions. The notebooks are research references, not production data sources.
 
 ## Radar rendering boundary
+
+Radar refinement begins immediately after the scalar-probe validation pass,
+not after the entire Model Lab roadmap is complete. The next radar work is a
+performance and product-quality pass: keep the Lower-48 MapLibre shell, tune
+frame prefetch/cache behavior and playback scheduling, improve the dark
+basemap's labeled geography, and measure source-tile resolution before
+considering a native Level-II decoder. The scalar and radar work remain
+separate so a radar experiment cannot destabilize the model-run catalog.
 
 The dedicated radar viewer now uses a MapLibre GL JS WebGL map shell with NOAA/NWS MRMS composite-reflectivity WMS tiles. It starts at a Lower 48 extent, with Northeast and Southern New England quick-zoom presets. MapLibre requests the current frame's 512px tiles for the visible viewport as the user pans or zooms, so the national overview and local storm view use the same source without recreating Leaflet image layers. The timeline, playback, opacity, NWS alert polygons, timestamps, and fullscreen controls remain in the page shell. The renderer warms a bounded set of adjacent frame layers, keeps the current frame prominent at 0.90 default opacity, and uses nearest-neighbor resampling so it does not blur or manufacture sub-kilometer structure. Observation age and frame status are kept in the metadata row below the map rather than rewritten over the map during every MapLibre idle event.
 

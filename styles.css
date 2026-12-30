@@ -3380,7 +3380,8 @@ body.snez-pseudo-fullscreen {
 }
 
 .map-readout,
-.map-legend {
+.map-legend,
+.model-location-probe {
   position: absolute;
   z-index: 500;
   border: 1px solid rgba(242, 245, 247, .18);
@@ -3402,6 +3403,41 @@ body.snez-pseudo-fullscreen {
 .map-readout span {
   color: #b3cad8;
   font-size: .75rem;
+}
+
+.model-location-probe {
+  top: 4.35rem;
+  right: 1rem;
+  display: grid;
+  min-width: 190px;
+  max-width: 250px;
+  gap: .12rem;
+  padding: .6rem .75rem;
+}
+
+.model-location-probe .eyebrow {
+  margin: 0 0 .08rem;
+  color: #9bb9ca;
+  font-size: .64rem;
+}
+
+.model-location-probe > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-location-probe > span {
+  color: var(--sw-text);
+  font-family: var(--font-mono);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.model-location-probe > small {
+  color: #b3cad8;
+  font-size: .7rem;
+  line-height: 1.25;
 }
 
 .map-legend {
@@ -3945,6 +3981,7 @@ body.snez-pseudo-fullscreen {
   .model-modebar { width: 100%; }
   .model-map { min-height: 340px; }
   .map-readout { top: .6rem; left: .6rem; max-width: calc(100% - 1.2rem); }
+  .model-location-probe { top: auto; right: .6rem; bottom: 4.55rem; min-width: 0; max-width: 48%; }
   .map-legend { right: .6rem; bottom: .6rem; width: 190px; }
   .timeline-heading { align-items: stretch; flex-direction: column; }
   .opacity-control { grid-template-columns: 1fr; justify-content: stretch; }
