@@ -87,10 +87,10 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 
 ## Radar workspace
 
-- Provider: NOAA/NWS MRMS time-enabled radar base reflectivity ImageServer.
-- Product: national composite reflectivity image, not native individual-radar Level-II data.
-- Published service behavior: approximately five-minute update frequency and a moving four-hour time window. The service reports a pixel size of about 565 m in Web Mercator; the frontend requests bounded export images and does not claim more resolution than the provider field.
-- The frontend queries published observation metadata, deduplicates valid times, requests time-specific PNG exports, and keeps a bounded in-memory image cache in a mounted Canvas compositor. It labels observation time, age, and provider ingest time where available.
+- Provider: NOAA/NWS MRMS time-enabled composite-reflectivity WMS, with the existing NOAA ImageServer retained for frame metadata.
+- Product: national composite reflectivity mosaic, not native individual-radar Level-II data.
+- Published service behavior: approximately five-minute update frequency and a moving four-hour time window. The composite WMS advertises a 1 km x 1 km quality-controlled MRMS grid; the frontend uses 512px viewport tiles and does not claim more resolution than the provider field.
+- The dedicated radar viewer uses a MapLibre GL JS WebGL map shell and exposes NOAA's time-enabled OpenGeo WMS composite layer as a 512px raster tile source. The map requests only the tiles needed for the current viewport, while the timeline selects the MRMS observation epoch. It labels observation time, age, and provider ingest time where available. The WMS service uses nearest-time matching, so the frame catalog and map remain usable when their published timestamps differ by a few seconds.
 - NWS alert polygons are requested separately from the public `api.weather.gov` active-alert feed. Native Level-II station products, velocity, dual-polarization fields, and point interrogation remain future work because they require a separate decoder/rendering path and stronger mobile memory controls.
 
 ## Licensing / attribution notes

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/vendor/leaflet.css" />
+    <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
     <link rel="stylesheet" href="styles.css?v=20261229-science-1" />
   </head>
   <body>
@@ -53,7 +53,7 @@
               <div class="radar-dedicated-selectors"><label>Quick zoom<select id="radarRegion"><option value="conus" selected>Lower 48</option><option value="northeast">Northeast U.S.</option><option value="southern-new-england">Southern New England</option></select></label><label>Product<select id="radarProduct"><option value="mrms-reflectivity">MRMS composite reflectivity</option><option value="level2-reflectivity" disabled>Level-II base reflectivity · next engine phase</option><option value="level2-velocity" disabled>Level-II radial velocity · next engine phase</option></select></label><button id="radarFullscreen" class="btn btn-ghost" type="button">Full screen</button></div>
             </div>
             <div id="radarMapStage" class="radar-map-stage">
-              <div id="radarPageMap" class="radar-page-map" role="application" aria-label="NOAA MRMS composite reflectivity radar map"><canvas id="radarPageCanvas" class="radar-canvas-layer" aria-hidden="true"></canvas></div>
+              <div id="radarPageMap" class="radar-page-map" role="application" aria-label="NOAA MRMS composite reflectivity radar map"></div>
               <div class="radar-page-readout"><strong id="radarFrameLabel">Loading observation…</strong><span id="radarDataStatus">Requesting NOAA radar frames</span></div>
               <div class="radar-page-legend" aria-label="Approximate radar reflectivity legend in decibels relative to Z"><span>Reflectivity · dBZ</span><div class="radar-dbz-bar"></div><div class="radar-dbz-labels"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60+</span></div></div>
             </div>
@@ -63,7 +63,7 @@
               <div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
             </div>
             <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
-            <p class="source-caption">Source: <a href="https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer" target="_blank" rel="noopener">NOAA/NWS MRMS radar image service</a>. The viewer starts with the Lower 48 composite, then requests a fresh viewport image after substantial zooming or panning so local detail remains readable. Frames are preloaded into a mounted Canvas compositor; Level-II station products require the separate WASM decoder phase described in the source notes.</p>
+            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The viewer starts with the Lower 48 composite and requests time-specific 512px raster tiles for the current map view as you pan or zoom. Level-II station products require the separate WASM decoder phase described in the source notes.</p>
           </section>
 
           <section class="radar-notes-grid" aria-label="Radar notes">
@@ -76,8 +76,7 @@
 
     <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a class="is-active" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
 
-    <script src="assets/vendor/leaflet.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/radar/radar-page.js?v=20261229-science-2"></script>
+    <script type="module" src="js/radar/radar-page.js?v=20261229-radar-gl-2"></script>
   </body>
 </html>

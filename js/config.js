@@ -21,6 +21,7 @@ export const CONFIG = {
       gfsForecast: 'https://api.open-meteo.com/v1/gfs',
       ecmwfForecast: 'https://api.open-meteo.com/v1/ecmwf',
       radarService: 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer',
+      radarWms: 'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows',
       radarQuery: 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer/query',
       nwsPoint: 'https://api.weather.gov/points',
       nwsAlertsActive: 'https://api.weather.gov/alerts/active'
