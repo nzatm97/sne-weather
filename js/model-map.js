@@ -23,6 +23,8 @@ const NDFD_SOURCE_ID = 'snezweather-ndfd-temperature';
 const NDFD_LAYER_ID = 'snezweather-ndfd-temperature-layer';
 const ARTIFACT_SOURCE_ID = 'snezweather-model-artifact';
 const ARTIFACT_LAYER_ID = 'snezweather-model-artifact-layer';
+const ARTIFACT_WIND_SOURCE_ID = 'snezweather-model-artifact-wind';
+const ARTIFACT_WIND_LAYER_ID = 'snezweather-model-artifact-wind-layer';
 const MODEL_DOMAIN_FILL_SOURCE_ID = 'snezweather-model-domain-fill';
 const MODEL_DOMAIN_FILL_LAYER_ID = 'snezweather-model-domain-fill-layer';
 const MODEL_DOMAIN_MASK_SOURCE_ID = 'snezweather-model-domain-mask';
@@ -677,6 +679,10 @@ export function createModelViewer({
   let currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
   let currentOpacity = .82;
   const artifactImageCache = new Map();
+  const artifactWindCache = new Map();
+  let artifactWindPayload = null;
+  let artifactWindToken = 0;
+  let artifactWindDrawQueued = false;
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
@@ -893,8 +899,152 @@ export function createModelViewer({
   function clearLayers() {
     if (map.getLayer(NDFD_LAYER_ID)) map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'none');
     if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
+    clearArtifactWindOverlay();
     updateBoundaryVisibility();
     renderer.clear();
+  }
+
+  function windUnitFactor(unit) {
+    const text = String(unit || '').toLowerCase();
+    if (text.includes('m s') || text.includes('m/s') || text.includes('m s-1')) return 2.236936;
+    if (text.includes('kt') || text.includes('knot')) return 1.150779;
+    return 1;
+  }
+
+  function emptyWindFeatureCollection() {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  function ensureArtifactWindLayer() {
+    if (!map.getSource(ARTIFACT_WIND_SOURCE_ID)) {
+      map.addSource(ARTIFACT_WIND_SOURCE_ID, { type: 'geojson', data: emptyWindFeatureCollection() });
+    }
+    if (!map.getLayer(ARTIFACT_WIND_LAYER_ID)) {
+      addLayerBelowLabels({
+        id: ARTIFACT_WIND_LAYER_ID,
+        type: 'line',
+        source: ARTIFACT_WIND_SOURCE_ID,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#101c2b',
+          'line-opacity': .9,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, .7, 5, .9, 8, 1.25, 10, 1.6]
+        }
+      });
+    }
+  }
+
+  function windMarkerScale() {
+    const zoom = Number(map.getZoom?.()) || 5;
+    return clamp(1.12 - ((zoom - 4.5) * .16), .56, 1.12);
+  }
+
+  function screenToLngLat(point) {
+    return map.unproject([point.x, point.y]).toArray();
+  }
+
+  function addWindSegment(features, start, end) {
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: [screenToLngLat(start), screenToLngLat(end)] }
+    });
+  }
+
+  function drawArtifactWindOverlay() {
+    const source = map.getSource(ARTIFACT_WIND_SOURCE_ID);
+    if (!source) return;
+    if (!artifactWindPayload?.vectors?.length) {
+      source.setData(emptyWindFeatureCollection());
+      if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'none');
+      return;
+    }
+    const uFactor = windUnitFactor(artifactWindPayload.uUnit);
+    const vFactor = windUnitFactor(artifactWindPayload.vUnit);
+    const markerScale = windMarkerScale();
+    const features = [];
+    artifactWindPayload.vectors.forEach((vector) => {
+      const lon = Number(vector.lon);
+      const lat = Number(vector.lat);
+      const u = Number(vector.u) * uFactor;
+      const v = Number(vector.v) * vFactor;
+      if (![lon, lat, u, v].every(Number.isFinite)) return;
+      const start = map.project([lon, lat]);
+      const speed = Math.hypot(u, v);
+      const length = Math.max(8, Math.min(22, 9 + (speed * .22))) * markerScale;
+      // u/v are eastward/northward components. The extra half-turn makes the
+      // barb staff point into the meteorological wind direction, matching the
+      // convention used by the original Cartopy rendering.
+      const radians = Math.atan2(u, v) + Math.PI;
+      const end = {
+        x: start.x + (Math.sin(radians) * length),
+        y: start.y - (Math.cos(radians) * length)
+      };
+      addWindSegment(features, start, end);
+      const barbCount = Math.min(3, Math.floor(speed / 15));
+      for (let barb = 0; barb < barbCount; barb += 1) {
+        const fraction = .46 + (barb * .18);
+        const bx = start.x + ((end.x - start.x) * fraction);
+        const by = start.y + ((end.y - start.y) * fraction);
+        const tickAngle = radians + (Math.PI / 2.5);
+        const barbLength = 6 * markerScale;
+        addWindSegment(features, { x: bx, y: by }, {
+          x: bx + (Math.sin(tickAngle) * barbLength),
+          y: by - (Math.cos(tickAngle) * barbLength)
+        });
+      }
+    });
+    source.setData({ type: 'FeatureCollection', features });
+    if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'visible');
+  }
+
+  function queueArtifactWindDraw() {
+    if (!artifactWindPayload || artifactWindDrawQueued) return;
+    artifactWindDrawQueued = true;
+    requestAnimationFrame(() => {
+      artifactWindDrawQueued = false;
+      drawArtifactWindOverlay();
+    });
+  }
+
+  function clearArtifactWindOverlay() {
+    artifactWindToken += 1;
+    artifactWindPayload = null;
+    const source = map.getSource(ARTIFACT_WIND_SOURCE_ID);
+    source?.setData(emptyWindFeatureCollection());
+    if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'none');
+  }
+
+  async function loadArtifactWindData(frame) {
+    const token = ++artifactWindToken;
+    const url = frame?.data ? resolveArtifactUrl(frame.data, artifactManifest?.manifestUrl) : null;
+    if (!url) {
+      artifactWindPayload = null;
+      const source = map.getSource(ARTIFACT_WIND_SOURCE_ID);
+      source?.setData(emptyWindFeatureCollection());
+      if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'none');
+      return;
+    }
+    try {
+      let payload = artifactWindCache.get(url);
+      if (!payload) {
+        const response = await fetch(url, { cache: 'force-cache' });
+        if (!response.ok) throw new Error(`Frame data request failed (${response.status})`);
+        payload = await response.json();
+        artifactWindCache.set(url, payload);
+      }
+      if (token !== artifactWindToken) return;
+      artifactWindPayload = payload?.fields?.wind || null;
+      ensureArtifactWindLayer();
+      drawArtifactWindOverlay();
+    } catch (error) {
+      if (token !== artifactWindToken) return;
+      artifactWindPayload = null;
+      const source = map.getSource(ARTIFACT_WIND_SOURCE_ID);
+      source?.setData(emptyWindFeatureCollection());
+      if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'none');
+      console.warn('Optional model frame data unavailable:', error);
+    }
   }
 
   function setTimeline(maxHour = LIVE_MODEL_HORIZON_HOURS, step = LIVE_MODEL_STEP_HOURS) {
@@ -983,8 +1133,10 @@ export function createModelViewer({
     // Add after the image layer so authoritative WGS84 geography sits above
     // the scientific raster but remains below the basemap's place labels.
     ensureCartopyBoundaryLayers();
+    ensureArtifactWindLayer();
     ensureMajorRoadLayers();
     moveRoadLayersAboveScientificField();
+    await loadArtifactWindData(frame);
     setReadout(
       field,
       frame.forecastHour,
@@ -1118,13 +1270,16 @@ export function createModelViewer({
     updateTitle();
     updateField();
   });
-  map.on('move', () => renderer.queueDraw());
+  map.on('move', () => {
+    renderer.queueDraw();
+    queueArtifactWindDraw();
+  });
   map.on('moveend', scheduleNdfdUpdate);
   map.on('error', (event) => {
     if (event?.sourceId === 'osm') statusElement.textContent = 'Model basemap tiles are unavailable; the scientific field can still be inspected.';
     if (event?.sourceId === ARTIFACT_SOURCE_ID) statusElement.textContent = 'The selected fixed model frame could not be loaded.';
   });
-  window.addEventListener('resize', () => { map.resize(); renderer.resize(); });
+  window.addEventListener('resize', () => { map.resize(); renderer.resize(); queueArtifactWindDraw(); });
 
   return {
     setHour(hour) { updateField(hour); },

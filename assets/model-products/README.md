@@ -10,6 +10,14 @@ The generator writes:
   metadata for alignment with the MapLibre camera;
 - scientific-only transparent Lower 48 PNG frames under a run-specific
   directory; and
+- optional per-frame `model-frame-data` JSON sidecars. The current `fields.wind`
+  payload contains WGS84 coordinates and sampled native-grid u/v components so
+  the browser can redraw wind barbs at the current zoom rather than using
+  barbs permanently baked into the PNG; and
+- a separate `scalarData` frame reference whose `fields.scalarGrid` contains
+  quantized native latitude/longitude arrays and values for the displayed
+  product so a future location probe can read exact model values without
+  downloading the wind overlay payload;
 - `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
   and border asset drawn by MapLibre above the field and below place labels.
   This keeps the scientific raster and interactive geographic context in the
@@ -62,3 +70,10 @@ after validation passes. It includes the 2-m, 850-hPa, 500-hPa, MSLP, 700-hPa
 relative-humidity, and 300-hPa wind products currently supported by the local
 renderer. Downloads are temporary unless `--download-dir` is supplied; raw
 GRIB2 files are never copied into this browser-facing directory.
+
+The frame-data contract is intentionally extensible. The current scalar grid
+covers the primary temperature, pressure, height, humidity, and wind-speed
+products. Future fields can add dew point, precipitation, snow, CAPE, and
+other diagnostics when the interface has a real consumer for them. The current
+scalar sidecars already use a compact int16-plus-scale representation; a much
+larger catalog could move the same contract to binary assets later.

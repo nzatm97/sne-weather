@@ -44,10 +44,9 @@ USER_AGENT = "SnezWeather-local-model-pipeline/1.0"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--input", type=Path, help="Approved local GRIB2 file or directory")
-    source.add_argument("--cycle", help="GFS cycle, for example '2026-12-30 00Z'")
-    source.add_argument("--latest", action="store_true", help="Find the newest available GFS cycle on NOMADS")
+    parser.add_argument("--input", type=Path, help="Approved local GRIB2 file or directory")
+    parser.add_argument("--cycle", help="GFS cycle, for example '2026-12-30 00Z'")
+    parser.add_argument("--latest", action="store_true", help="Find the newest available GFS cycle on NOMADS")
     parser.add_argument("--hours", default=DEFAULT_HOURS, help=f"Comma-separated forecast hours (default: {DEFAULT_HOURS})")
     parser.add_argument("--download-dir", type=Path, help="Keep fetched GRIB2 files in this directory instead of a temporary directory")
     parser.add_argument("--output", type=Path, default=Path("assets/model-products"), help="Browser-facing catalog root")
@@ -55,7 +54,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model-label", default="GFS 0.25°", help="Human-readable model label")
     parser.add_argument("--with-map-context", action="store_true", help="Keep Cartopy geography baked into each PNG instead of using the MapLibre vector overlay")
     parser.add_argument("--dry-run", action="store_true", help="Print the selected cycle and download URLs without downloading or publishing")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.input and not args.cycle and not args.latest:
+        parser.error("one of --input, --cycle, or --latest is required")
+    if args.latest and (args.input or args.cycle):
+        parser.error("--latest cannot be combined with --input or --cycle")
+    if args.input and args.latest:
+        parser.error("--input cannot be combined with --latest")
+    return args
 
 
 def parse_hours(value: str) -> list[int]:

@@ -35,9 +35,13 @@ the model field. Major motorway, trunk, and primary-road vectors are restored
 from the same labeled OpenMapTiles basemap so interstate shields have a visible
 road underneath them without drawing the full secondary-road network. Live
 browser-rendered wind vectors also reduce their screen footprint and thin their
-density as the camera zooms in; fixed raster artifacts retain the exact barb
-geometry produced by the reviewed scientific render until wind vectors are
-published as a separate artifact layer. If no manifest is published, the same controls continue
+density as the camera zooms in. Fixed artifacts now publish optional per-frame
+WGS84 JSON sidecars for sampled native-grid u/v values and a separate
+`scalarData` reference for the primary scalar grid used by each product.
+MapLibre draws the barbs as a separate overlay and
+recalculates their screen geometry during camera movement. The PNG therefore
+remains a scalar/contour field rather than locking the barbs to one zoom level.
+If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected
 fixed run that lacks the requested product.
@@ -50,14 +54,14 @@ forecast-hour GRIB2 files and the scientific Python stack, it crops the native
 data to the Lower 48 and renders transparent, fixed-extent frames for:
 
 - 2-m temperature, surface wind, and contours where supplied;
-- 850-hPa temperature, geopotential-height contours, and wind barbs;
-- 500-hPa geopotential height and wind barbs;
+- 850-hPa temperature, geopotential-height contours, and wind-vector sidecars;
+- 500-hPa geopotential height and wind-vector sidecars;
 - mean sea-level pressure and precipitation contours;
 - 700-hPa relative humidity with height contours and wind;
 - 300-hPa wind speed with height contours and wind.
 
-The script writes a schema-2 manifest plus PNG frames under a run-specific
-directory. Each run is rendered in a temporary directory and promoted only
+The script writes a schema-2 manifest plus PNG frames and optional frame-data
+sidecars under a run-specific directory. Each run is rendered in a temporary directory and promoted only
 after all requested products finish; the manifest is replaced atomically. The
 manifest declares WGS84 (`EPSG:4326`) geographic bounds and a Web Mercator
 (`EPSG:3857`) render projection. The model values and frame bounds remain
@@ -69,8 +73,17 @@ Cartopy map context is retained by default so the scientific frame remains
 interpretable on its own; `--scientific-only` is available for a downstream
 viewer that supplies all geographic context itself.
 The output images preserve the model grid's structure; they do not claim
-additional resolution through artificial smoothing. It does not fetch, upload,
-publish, or alter production files. It is intentionally separate from the
+additional resolution through artificial smoothing. Each sidecar uses a
+field-oriented schema: `fields.wind` contains sampled WGS84 u/v components,
+while the separate scalar sidecar's `fields.scalarGrid` contains native
+latitude/longitude arrays and quantized row-major values for the displayed
+temperature, pressure, humidity, height, or wind-speed product. This makes
+exact location probes and later dynamic labels possible without
+reverse-engineering a PNG. The browser currently consumes only `fields.wind`;
+the scalar grid is exported for the next viewer iteration and remains
+separate from the visual contract until its readout and interpolation behavior
+are implemented.
+It does not fetch, upload, publish, or alter production files. It is intentionally separate from the
 browser so a future scheduled/manual data build can be reviewed before
 generated assets are committed.
 

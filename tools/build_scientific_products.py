@@ -19,10 +19,16 @@ Examples:
       --output assets/model-products \
       --model-id gfs --cycle "2026-12-29 12Z"
 
-The output is a schema-2 manifest plus transparent Lower 48 PNG frames. The
+The output is a schema-2 manifest plus transparent Lower 48 PNG frames and
+optional per-frame data sidecars. The
 recommended mode keeps scientific fields separate from geography: Cartopy /
 Natural Earth linework is written once as WGS84 GeoJSON and drawn by MapLibre,
 so the field, location marker, labels, and boundaries share one projection.
+Wind vectors and scalar grids are exported as WGS84 JSON sidecars instead of being permanently
+baked into the PNG. This lets the browser resize the barbs as the camera
+changes while preserving the original native-grid values. The sidecar schema
+is deliberately field-oriented so additional diagnostics can be added later
+without changing the frame manifest contract.
 Raw GRIB2 files are never copied into the website output.
 """
 
@@ -85,6 +91,9 @@ PRODUCTS = {
         "fill": "wind",
     },
 }
+
+FRAME_DATA_SCHEMA = 1
+WIND_VECTOR_STRIDE_LIMIT = 22
 
 
 def parse_args() -> argparse.Namespace:
@@ -210,6 +219,161 @@ def finite_range(values, np):
     return float(np.nanmin(finite)), float(np.nanmax(finite))
 
 
+def wind_component_to_mph(values, units: str, np):
+    """Normalize common GRIB wind units for a compact browser sidecar."""
+    text = str(units or "").lower().replace("^", "")
+    if "m s" in text or "m/s" in text or "m s-1" in text:
+        return values * 2.236936, "mph"
+    if "kt" in text or "knot" in text:
+        return values * 1.150779, "mph"
+    if "mph" in text or "mile" in text:
+        return values, "mph"
+    return values, str(units or "native")
+
+
+def wind_stride(values, np):
+    return max(1, min(values.shape) // WIND_VECTOR_STRIDE_LIMIT)
+
+
+def scalar_field(dataset, product_id, np):
+    """Return the primary scalar field used by a rendered product."""
+    config = PRODUCTS[product_id]
+    if product_id == "pressureMsl":
+        variable = find_var(dataset, ("prmsl", "mslet", "pressure_msl", "mslma"))
+        if variable is None:
+            raise ValueError("The GRIB file does not contain a mean sea-level pressure field.")
+        values = to_2d(variable, np)
+        units = str(variable.attrs.get("units", "")).lower()
+        if "pa" in units or (finite_range(values, np) and finite_range(values, np)[1] > 2000):
+            values = values / 100
+        return values, config["unit"]
+
+    temperature_names = ("2t", "t2m", "tmp2m", "temperature_2m") if config["level"] is None else ("t", "tmp", "temperature")
+    temperature = pressure_slice(find_var(dataset, temperature_names), config["level"])
+    height = pressure_slice(find_var(dataset, ("gh", "hgt", "geopotential_height")), config["level"])
+    if config["fill"] == "temperature":
+        if temperature is None:
+            level_text = "surface" if config["level"] is None else f"{config['level']} hPa"
+            raise ValueError(f"The GRIB file does not contain temperature at {level_text}.")
+        values = to_2d(temperature, np)
+        units = str(temperature.attrs.get("units", "")).lower()
+        if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
+            values = (values - 273.15) * 9 / 5 + 32
+        return values, config["unit"]
+    if config["fill"] == "height":
+        if height is None:
+            raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
+        return to_2d(height, np), config["unit"]
+    if config["fill"] == "humidity":
+        humidity = pressure_slice(find_var(dataset, ("r", "rh", "relative_humidity")), config["level"])
+        if humidity is None:
+            raise ValueError(f"The GRIB file does not contain relative humidity at {config['level']} hPa.")
+        return np.clip(to_2d(humidity, np), 0, 100), config["unit"]
+    if config["fill"] == "wind":
+        u_wind = pressure_slice(find_var(dataset, ("u", "ugrd", "u_component_of_wind")), config["level"])
+        v_wind = pressure_slice(find_var(dataset, ("v", "vgrd", "v_component_of_wind")), config["level"])
+        if u_wind is None or v_wind is None:
+            raise ValueError(f"The GRIB file does not contain wind components at {config['level']} hPa.")
+        u_values, u_unit = wind_component_to_mph(to_2d(u_wind, np), u_wind.attrs.get("units", ""), np)
+        v_values, _ = wind_component_to_mph(to_2d(v_wind, np), v_wind.attrs.get("units", ""), np)
+        if u_unit == "mph":
+            return np.sqrt((u_values ** 2) + (v_values ** 2)), config["unit"]
+        return np.sqrt((u_values ** 2) + (v_values ** 2)), u_unit
+    return None
+
+
+def scalar_grid_payload(dataset, product_id, np):
+    values, unit = scalar_field(dataset, product_id, np)
+    latitude, _ = coordinate(dataset, ("latitude", "lat"))
+    longitude, _ = coordinate(dataset, ("longitude", "lon"))
+    lat_values = np.asarray(latitude)
+    lon_values = np.asarray(longitude)
+    if values.shape != (len(lat_values), len(lon_values)):
+        return None
+    scale = .01 if product_id in {"temperature", "temperature850hPa"} else .1
+    if product_id == "height500hPa":
+        scale = 1
+    serialized = []
+    for value in values.reshape(-1):
+        numeric = float(value)
+        serialized.append(
+            -32768
+            if not np.isfinite(numeric)
+            else max(-32767, min(32767, round(numeric / scale)))
+        )
+    return {
+        "name": product_id,
+        "unit": unit,
+        "encoding": "int16",
+        "scale": scale,
+        "offset": 0,
+        "missingValue": -32768,
+        "rows": int(values.shape[0]),
+        "columns": int(values.shape[1]),
+        "latitudes": [round(float(value), 6) for value in lat_values],
+        "longitudes": [round(float(value), 6) for value in lon_values],
+        "values": serialized,
+        "layout": "row-major latitude then longitude",
+        "interpolation": "bilinear on the published native grid",
+    }
+
+
+def extract_frame_data(dataset, product_id, np):
+    """Return browser data that must remain independent of the raster PNG."""
+    config = PRODUCTS[product_id]
+    try:
+        latitude, _ = coordinate(dataset, ("latitude", "lat"))
+        longitude, _ = coordinate(dataset, ("longitude", "lon"))
+        lat_values = np.asarray(latitude)
+        lon_values = np.asarray(longitude)
+        fields = {"scalarGrid": scalar_grid_payload(dataset, product_id, np)}
+        u_wind = pressure_slice(find_var(dataset, ("u", "ugrd", "u_component_of_wind")), config["level"])
+        v_wind = pressure_slice(find_var(dataset, ("v", "vgrd", "v_component_of_wind")), config["level"])
+        if u_wind is not None and v_wind is not None and len(lat_values) > 2 and len(lon_values) > 2:
+            u_values, u_unit = wind_component_to_mph(to_2d(u_wind, np), u_wind.attrs.get("units", ""), np)
+            v_values, v_unit = wind_component_to_mph(to_2d(v_wind, np), v_wind.attrs.get("units", ""), np)
+            if u_values.shape == v_values.shape:
+                stride = wind_stride(u_values, np)
+                vectors = []
+                for row in range(0, min(len(lat_values), u_values.shape[0]), stride):
+                    for column in range(0, min(len(lon_values), u_values.shape[1]), stride):
+                        u_value = float(u_values[row, column])
+                        v_value = float(v_values[row, column])
+                        if not np.isfinite(u_value) or not np.isfinite(v_value):
+                            continue
+                        vectors.append({
+                            "lon": round(float(lon_values[column]), 6),
+                            "lat": round(float(lat_values[row]), 6),
+                            "u": round(u_value, 3),
+                            "v": round(v_value, 3),
+                        })
+                if vectors:
+                    fields["wind"] = {
+                        "uUnit": u_unit,
+                        "vUnit": v_unit,
+                        "speedUnit": "mph" if u_unit == "mph" and v_unit == "mph" else "native",
+                        "directionConvention": "components_eastward_northward",
+                        "sampling": {
+                            "method": "nearest native grid point",
+                            "stride": stride,
+                            "rows": int(u_values.shape[0]),
+                            "columns": int(u_values.shape[1]),
+                        },
+                        "vectors": vectors,
+                    }
+        return {
+            "schema": FRAME_DATA_SCHEMA,
+            "kind": "model-frame-data",
+            "projection": "EPSG:4326",
+            "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+            "fields": {name: value for name, value in fields.items() if value is not None},
+        }
+    except (ValueError, IndexError, TypeError):
+        # A product without a compatible vector field is still a valid scalar
+        # artifact; the browser will simply omit the optional wind overlay.
+        return None
+
+
 def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, include_map_context=False):
     config = PRODUCTS[product_id]
     latitude, _ = coordinate(dataset, ("latitude", "lat"))
@@ -303,15 +467,9 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             height_range = finite_range(height_values, np)
             if height_range and height_range[1] > height_range[0]:
                 ax.contour(lon_values, lat_values, height_values, levels=12, colors="#101c2b", linewidths=.75, transform=data_crs)
-        if u_wind is not None and v_wind is not None and len(lat_values) > 2 and len(lon_values) > 2:
-            u_values = to_2d(u_wind, np)
-            v_values = to_2d(v_wind, np)
-            stride = max(1, min(u_values.shape) // 22)
-            ax.barbs(
-                lon_values[::stride], lat_values[::stride],
-                u_values[::stride, ::stride], v_values[::stride, ::stride],
-                length=5.5, linewidth=.45, color="#101c2b", transform=data_crs,
-            )
+        # Wind barbs are intentionally not baked into the PNG. The matching
+        # frame sidecar carries native-grid u/v samples so MapLibre can redraw
+        # them at a zoom-aware screen size without changing the scalar field.
 
     # Keep the image dimensions and geographic extent stable. Tight bounding
     # boxes would change the image-to-bounds relationship used by MapLibre.
@@ -484,12 +642,36 @@ def main():
                         dataset, product_id, output_path, plt, np, ccrs, cfeature,
                         include_map_context=not args.scientific_only,
                     )
-                    product_frames[product_id].append({
+                    frame = {
                         "forecastHour": hour,
                         "validTime": valid,
                         "src": f"{run_id}/{filename}",
                         "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
-                    })
+                    }
+                    frame_data = extract_frame_data(dataset, product_id, np)
+                    if frame_data:
+                        frame_data_base = {
+                            key: value for key, value in frame_data.items() if key != "fields"
+                        }
+                        wind_field = frame_data.get("fields", {}).get("wind")
+                        if wind_field:
+                            wind_filename = f"{product_id}-f{hour:03d}-wind.json"
+                            atomic_write_json(staging_dir / wind_filename, {
+                                **frame_data_base,
+                                "fields": {"wind": wind_field},
+                            })
+                            frame["data"] = f"{run_id}/{wind_filename}"
+                            frame["dataKind"] = frame_data["kind"]
+                        scalar_field_data = frame_data.get("fields", {}).get("scalarGrid")
+                        if scalar_field_data:
+                            scalar_filename = f"{product_id}-f{hour:03d}-scalar.json"
+                            atomic_write_json(staging_dir / scalar_filename, {
+                                **frame_data_base,
+                                "fields": {"scalarGrid": scalar_field_data},
+                            })
+                            frame["scalarData"] = f"{run_id}/{scalar_filename}"
+                            frame["scalarDataKind"] = frame_data["kind"]
+                    product_frames[product_id].append(frame)
             finally:
                 dataset.close()
         promote_run(staging_dir, run_dir)
@@ -526,6 +708,7 @@ def main():
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "boundaryAsset": "cartopy-boundaries.geojson",
         "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
+        "frameDataSchema": FRAME_DATA_SCHEMA,
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "products": products,
     }
@@ -559,6 +742,7 @@ def main():
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "boundaryAsset": "cartopy-boundaries.geojson",
         "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
+        "frameDataSchema": FRAME_DATA_SCHEMA,
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }
     atomic_write_json(manifest_path, manifest)

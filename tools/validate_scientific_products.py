@@ -2,8 +2,8 @@
 """Validate a generated SnezWeather model-product catalog before publication.
 
 The validator is intentionally local. It checks the manifest contract, frame
-paths, PNG signatures, duplicate forecast hours, and the absence of raw GRIB2
-files in the website-facing output directory.
+paths, PNG signatures, optional frame-data sidecars, duplicate forecast hours,
+and the absence of raw GRIB2 files in the website-facing output directory.
 """
 
 from __future__ import annotations
@@ -45,6 +45,85 @@ def valid_bbox(value) -> bool:
         and value[0] < value[2]
         and value[1] < value[3]
     )
+
+
+def safe_asset_path(root: Path, value: str):
+    if not isinstance(value, str) or not value:
+        return None
+    path = (root / value).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return None
+    return path
+
+
+def validate_frame_data(root: Path, source: str, errors: list[str], context: str):
+    path = safe_asset_path(root, source)
+    if path is None:
+        fail(errors, f"{context}: frame data escapes product root: {source}")
+        return
+    if not path.is_file():
+        fail(errors, f"{context}: missing frame data {source}")
+        return
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(errors, f"{context}: could not read frame data {source}: {exc}")
+        return
+    if not isinstance(payload, dict) or payload.get("kind") != "model-frame-data":
+        fail(errors, f"{context}: invalid frame data kind: {source}")
+        return
+    try:
+        schema = float(payload.get("schema", 0) or 0)
+    except (TypeError, ValueError):
+        schema = 0
+    if schema < 1:
+        fail(errors, f"{context}: frame data schema must be 1 or newer: {source}")
+    if payload.get("projection") != "EPSG:4326":
+        fail(errors, f"{context}: frame data must use EPSG:4326 coordinates: {source}")
+    if not valid_bbox(payload.get("bounds")):
+        fail(errors, f"{context}: frame data has invalid bounds: {source}")
+    fields = payload.get("fields")
+    if not isinstance(fields, dict):
+        fail(errors, f"{context}: frame data fields must be an object: {source}")
+        return
+    scalar = fields.get("scalarGrid")
+    if scalar is not None:
+        if not isinstance(scalar, dict):
+            fail(errors, f"{context}: scalarGrid must be an object: {source}")
+        else:
+            rows = scalar.get("rows")
+            columns = scalar.get("columns")
+            latitudes = scalar.get("latitudes")
+            longitudes = scalar.get("longitudes")
+            values = scalar.get("values")
+            if (
+                not isinstance(rows, int) or rows < 1
+                or not isinstance(columns, int) or columns < 1
+                or not isinstance(latitudes, list) or len(latitudes) != rows
+                or not isinstance(longitudes, list) or len(longitudes) != columns
+                or not isinstance(values, list) or len(values) != rows * columns
+            ):
+                fail(errors, f"{context}: scalarGrid dimensions do not match arrays: {source}")
+            elif any(
+                value is not None and not isinstance(value, (int, float))
+                for value in values
+            ):
+                fail(errors, f"{context}: scalarGrid values must be numeric or null: {source}")
+    wind = fields.get("wind")
+    if wind is None:
+        return
+    if not isinstance(wind, dict) or not isinstance(wind.get("vectors"), list) or not wind["vectors"]:
+        fail(errors, f"{context}: wind field must contain a non-empty vectors list: {source}")
+        return
+    for vector in wind["vectors"]:
+        if not isinstance(vector, dict) or any(
+            not isinstance(vector.get(key), (int, float))
+            for key in ("lon", "lat", "u", "v")
+        ):
+            fail(errors, f"{context}: wind vectors must contain numeric lon/lat/u/v: {source}")
+            break
 
 
 def main() -> int:
@@ -148,6 +227,10 @@ def main() -> int:
                             continue
                         if signature != b"\x89PNG\r\n\x1a\n":
                             fail(errors, f"{run_id}/{product_id}: frame is not a PNG: {source}")
+                        for data_key in ("data", "scalarData"):
+                            data_source = frame.get(data_key)
+                            if data_source is not None:
+                                validate_frame_data(root, data_source, errors, f"{run_id}/{product_id}/{data_key}")
                     if len(hours) != len(set(hours)):
                         fail(errors, f"{run_id}/{product_id}: duplicate forecast hours.")
 

@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generatedAt": "2026-12-30T16:02:06.981475+00:00",
+  "generatedAt": "2026-12-30T19:42:23.420538+00:00",
   "modelId": "gfs",
   "modelLabel": "GFS 0.25\u00b0",
   "coverage": "Lower 48",
@@ -16,6 +16,7 @@
   "renderContext": "scientific-only",
   "boundaryAsset": "cartopy-boundaries.geojson",
   "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
+  "frameDataSchema": 1,
   "runs": [
     {
       "id": "gfs-2026-12-29-18z",
@@ -41,6 +42,7 @@
       "renderContext": "scientific-only",
       "boundaryAsset": "cartopy-boundaries.geojson",
       "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
+      "frameDataSchema": 1,
       "bounds": [
         -124.848974,
         24.396308,
@@ -62,7 +64,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -73,7 +79,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -84,7 +94,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -95,7 +109,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -106,7 +124,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         },
@@ -124,7 +146,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature850hPa-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature850hPa-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -135,7 +161,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature850hPa-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature850hPa-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -146,7 +176,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature850hPa-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature850hPa-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -157,7 +191,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature850hPa-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature850hPa-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -168,7 +206,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/temperature850hPa-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/temperature850hPa-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         },
@@ -186,7 +228,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/height500hPa-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/height500hPa-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -197,7 +243,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/height500hPa-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/height500hPa-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -208,7 +258,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/height500hPa-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/height500hPa-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -219,7 +273,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/height500hPa-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/height500hPa-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -230,7 +288,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/height500hPa-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/height500hPa-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         },
@@ -248,7 +310,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/pressureMsl-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/pressureMsl-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -259,7 +325,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/pressureMsl-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/pressureMsl-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -270,7 +340,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/pressureMsl-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/pressureMsl-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -281,7 +355,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/pressureMsl-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/pressureMsl-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -292,7 +370,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/pressureMsl-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/pressureMsl-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         },
@@ -310,7 +392,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/humidity700hPa-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/humidity700hPa-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -321,7 +407,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/humidity700hPa-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/humidity700hPa-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -332,7 +422,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/humidity700hPa-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/humidity700hPa-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -343,7 +437,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/humidity700hPa-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/humidity700hPa-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -354,7 +452,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/humidity700hPa-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/humidity700hPa-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         },
@@ -372,7 +474,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/windSpeed300hPa-f000-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/windSpeed300hPa-f000-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 3,
@@ -383,7 +489,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/windSpeed300hPa-f003-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/windSpeed300hPa-f003-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 6,
@@ -394,7 +504,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/windSpeed300hPa-f006-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/windSpeed300hPa-f006-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 9,
@@ -405,7 +519,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/windSpeed300hPa-f009-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/windSpeed300hPa-f009-scalar.json",
+              "scalarDataKind": "model-frame-data"
             },
             {
               "forecastHour": 12,
@@ -416,7 +534,11 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "data": "gfs-2026-12-29-18z/windSpeed300hPa-f012-wind.json",
+              "dataKind": "model-frame-data",
+              "scalarData": "gfs-2026-12-29-18z/windSpeed300hPa-f012-scalar.json",
+              "scalarDataKind": "model-frame-data"
             }
           ]
         }
