@@ -36,7 +36,14 @@ export function getArtifactRuns(manifest, modelId = '') {
       issueLabel: run.runLabel || run.cycle || run.label || run.id,
       note: run.note || 'Fixed-cycle artifact generated from a reviewed local GRIB2 product pipeline.'
     }))
-    .filter((run) => run.id);
+    .filter((run) => run.id)
+    // A manifest may eventually retain more than one reviewed cycle. The
+    // browser must never assume that the first JSON entry is the newest run.
+    .sort((first, second) => {
+      const firstTime = Date.parse(String(first.issueTime || first.cycle || '')) || 0;
+      const secondTime = Date.parse(String(second.issueTime || second.cycle || '')) || 0;
+      return secondTime - firstTime;
+    });
 }
 
 export function getArtifactRun(manifest, runId) {
@@ -53,21 +60,43 @@ export function getArtifactProduct(run, productId) {
 
 export function getArtifactTimeline(run, productId) {
   const product = getArtifactProduct(run, productId);
-  const frames = Array.isArray(product?.frames)
+  const allFrames = Array.isArray(product?.frames)
     ? product.frames
       .filter((frame) => frame && Number.isFinite(Number(frame.forecastHour)) && frame.src)
       .map((frame) => ({ ...frame, forecastHour: Number(frame.forecastHour) }))
       .sort((a, b) => a.forecastHour - b.forecastHour)
     : [];
+  const invalidFrames = allFrames.filter((frame) => artifactFrameTimeIssue(run, frame));
+  const frames = allFrames.filter((frame) => !artifactFrameTimeIssue(run, frame));
   const differences = frames.slice(1)
     .map((frame, index) => frame.forecastHour - frames[index].forecastHour)
     .filter((difference) => difference > 0);
   return {
     product,
     frames,
+    invalidFrames,
     maxHour: frames.length ? frames[frames.length - 1].forecastHour : 0,
     step: differences.length ? Math.min(...differences) : 1
   };
+}
+
+function artifactFrameTimeIssue(run, frame) {
+  const issueTime = Date.parse(String(run?.issueTime || ''));
+  const validTime = Date.parse(String(frame?.validTime || ''));
+  const forecastHour = Number(frame?.forecastHour);
+  if (!Number.isFinite(issueTime) || !Number.isFinite(validTime) || !Number.isFinite(forecastHour)) return '';
+  const expected = issueTime + (forecastHour * 60 * 60 * 1000);
+  const differenceMinutes = Math.abs(validTime - expected) / (60 * 1000);
+  if (differenceMinutes <= 1) return '';
+  return `Frame +${forecastHour}h valid time does not match the ${run?.issueTime || 'declared'} issue time.`;
+}
+
+export function getArtifactRunTimeIssues(run) {
+  if (!Array.isArray(run?.products)) return [];
+  return run.products.flatMap((product) => (Array.isArray(product?.frames) ? product.frames : [])
+    .map((frame) => artifactFrameTimeIssue(run, frame))
+    .filter(Boolean)
+    .map((message) => `${product.id || 'unknown product'}: ${message}`));
 }
 
 export function nearestArtifactFrame(frames, hour) {

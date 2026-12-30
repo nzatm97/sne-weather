@@ -2,8 +2,8 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-dynamic-contours-3';
-import { loadModelRunManifest } from './model-run.js?v=20261229-model-runs-2';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-probe-1';
+import { loadModelRunManifest } from './model-run.js?v=20261230-model-probe-1';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -62,6 +62,14 @@ const elements = {
   spatialProbeValue: document.getElementById('spatialProbeValue'),
   spatialProbeMeta: document.getElementById('spatialProbeMeta'),
   spatialContourNote: document.getElementById('spatialContourNote'),
+  spatialMapProbe: document.getElementById('spatialMapProbe'),
+  spatialMapProbeTitle: document.getElementById('spatialMapProbeTitle'),
+  spatialMapProbeValue: document.getElementById('spatialMapProbeValue'),
+  spatialMapProbeMeta: document.getElementById('spatialMapProbeMeta'),
+  spatialMapProbeCoordinates: document.getElementById('spatialMapProbeCoordinates'),
+  spatialMapProbeUse: document.getElementById('spatialMapProbeUse'),
+  spatialMapProbeCopy: document.getElementById('spatialMapProbeCopy'),
+  spatialMapProbeDownload: document.getElementById('spatialMapProbeDownload'),
   spatialPlay: document.getElementById('spatialPlay'),
   spatialStop: document.getElementById('spatialStop'),
   spatialPrev: document.getElementById('spatialPrev'),
@@ -377,6 +385,18 @@ viewer = createModelViewer({
   probeValueElement: elements.spatialProbeValue,
   probeMetaElement: elements.spatialProbeMeta,
   contourNoteElement: elements.spatialContourNote,
+  mapProbePanelElement: elements.spatialMapProbe,
+  mapProbeTitleElement: elements.spatialMapProbeTitle,
+  mapProbeValueElement: elements.spatialMapProbeValue,
+  mapProbeMetaElement: elements.spatialMapProbeMeta,
+  mapProbeCoordinatesElement: elements.spatialMapProbeCoordinates,
+  mapProbeUseButton: elements.spatialMapProbeUse,
+  mapProbeCopyButton: elements.spatialMapProbeCopy,
+  mapProbeDownloadButton: elements.spatialMapProbeDownload,
+  onProbeLocationSelect: (place) => {
+    setLocation(place);
+    setStatus('Pinned model point is now the selected location.');
+  },
   locationElement: elements.locationName,
   initialModel: elements.spatialModel.value,
   artifactManifest

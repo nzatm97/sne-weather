@@ -94,14 +94,27 @@ forecast frame and when the selected location changes. Live browser fields
 show the nearest returned browser-grid sample and label that limitation
 explicitly; they do not imply native-GRIB precision.
 
-The next interaction layer is intentionally separate: map-click inspection,
-nearest-station observations, and downloadable station/model point reports.
-Those features should be added only after the scalar probe is validated, with
-the station source, attribution, retention, and request behavior documented
-before any new external data service is introduced.
-It does not fetch, upload, publish, or alter production files. It is intentionally separate from the
-browser so a future scheduled/manual data build can be reviewed before
-generated assets are committed.
+The Model Lab now also supports map-click inspection without changing the
+site-wide selected location. A click or tap places a temporary probe marker
+and reads the current product and forecast frame from the same loaded data:
+fixed artifacts use bilinear interpolation over the native WGS84 grid, while
+live fields identify the nearest returned browser-grid sample. The card shows
+the value, units, valid time, coordinates, and method, and can copy or
+download a small text report. `Set as selected location` is an explicit action
+so an exploratory click cannot silently change the forecast, radar, or model
+domain. Nearest-station observations remain a later layer; no new external
+station service is used by this probe.
+
+Fixed artifact runs are sorted by declared issue time rather than manifest
+array order. Each frame is checked against `issueTime + forecastHour` before
+it can enter the timeline; inconsistent frames are skipped and reported in
+the run note. The run strip therefore reflects the selected manifest run, not
+a hard-coded cycle, and the viewer explicitly discloses when the catalog is
+still using its last reviewed run.
+The probe does not fetch, upload, publish, or alter production files. The local
+pipeline remains intentionally separate from the browser so a future
+scheduled/manual data build can be reviewed before generated assets are
+committed.
 
 `tools/run_model_pipeline.py` is the repeatable review command. It accepts
 approved local input, or it can retrieve a geographic subset of a selected or

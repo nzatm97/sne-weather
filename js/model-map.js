@@ -4,12 +4,13 @@ import {
   formatValidTime,
   getArtifactRuns,
   getArtifactTimeline,
+  getArtifactRunTimeIssues,
   getLiveRunOption,
   getRunOptions,
   nearestArtifactFrame,
   resolveArtifactUrl,
   validTimeFromLocations
-} from './model-run.js?v=20261229-model-runs-2';
+} from './model-run.js?v=20261230-model-probe-1';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -804,7 +805,10 @@ export function createModelViewer({
   legendUnitElement, legendLabelsElement, runLabelElement, validTimeElement,
   coverageElement, resolutionElement, runNoteElement, timelineScaleElement,
   timelineValueElement, hourInputElement, probeTitleElement, probeValueElement,
-  probeMetaElement, contourNoteElement, initialModel = 'ndfd', artifactManifest = null
+  probeMetaElement, contourNoteElement, mapProbePanelElement, mapProbeTitleElement,
+  mapProbeValueElement, mapProbeMetaElement, mapProbeCoordinatesElement,
+  mapProbeUseButton, mapProbeCopyButton, mapProbeDownloadButton,
+  onProbeLocationSelect = null, initialModel = 'ndfd', artifactManifest = null
 }) {
   if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -830,6 +834,8 @@ export function createModelViewer({
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   const renderer = new ScientificCanvasRenderer(map);
   let marker = null;
+  let mapProbeMarker = null;
+  let mapProbe = null;
   let viewerLocation = selectedLocation();
   let currentHour = 0;
   let currentRegion = 'current-location';
@@ -841,6 +847,7 @@ export function createModelViewer({
   let fieldData = null;
   let currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
   let currentOpacity = .82;
+  let currentValidTime = null;
   const artifactImageCache = new Map();
   const artifactWindCache = new Map();
   const artifactScalarCache = new Map();
@@ -1047,7 +1054,17 @@ export function createModelViewer({
       ? `Contours: ${contourInterval} ${field.unit}`
       : 'Contours: native grid overlay';
     if (runLabelElement) runLabelElement.textContent = currentRun.issueLabel || currentRun.label;
-    if (runNoteElement) runNoteElement.textContent = currentRun.note;
+    if (runNoteElement) {
+      if (currentRun.sourceMode === 'artifact') {
+        const issues = getArtifactRunTimeIssues(currentRun);
+        const generated = artifactManifest?.generatedAt ? ` Catalog generated ${formatValidTime(artifactManifest.generatedAt)}.` : '';
+        runNoteElement.textContent = issues.length
+          ? `Catalog integrity check skipped ${issues.length} frame${issues.length === 1 ? '' : 's'} with inconsistent valid times.${generated}`
+          : `Reviewed fixed cycle issued ${formatValidTime(currentRun.issueTime)}.${generated} Newer runs appear when the reviewed local catalog is regenerated.`;
+      } else {
+        runNoteElement.textContent = currentRun.note;
+      }
+    }
     if (coverageElement) coverageElement.textContent = currentRun.sourceMode === 'artifact'
       ? (currentRun.coverage || 'Lower 48')
       : getRegion(currentRegion, viewerLocation).label;
@@ -1080,6 +1097,175 @@ export function createModelViewer({
     return viewerLocation.name || 'Selected location';
   }
 
+  function formatCoordinate(value, positive, negative) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return `${Math.abs(number).toFixed(4)}°${number >= 0 ? positive : negative}`;
+  }
+
+  function mapProbeCoordinatesLabel(latitude, longitude) {
+    return `WGS84 ${formatCoordinate(latitude, 'N', 'S')}, ${formatCoordinate(longitude, 'E', 'W')}`;
+  }
+
+  function mapProbeDisplayField(field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature) {
+    const unit = artifactScalarPayload?.fields?.scalarGrid?.unit || field.unit;
+    return unit === field.unit ? field : { ...field, unit };
+  }
+
+  function mapProbeValidTimeLabel() {
+    return currentValidTime == null
+      ? `Forecast hour +${currentHour} · valid time not published by this source`
+      : `Valid ${formatValidTime(currentValidTime)} · +${currentHour}h`;
+  }
+
+  function setMapProbePanelState({ value = null, meta = 'Click the map to inspect the selected model field.', enabled = false } = {}) {
+    if (!mapProbePanelElement) return;
+    const field = mapProbeDisplayField();
+    if (mapProbeValueElement) mapProbeValueElement.textContent = Number.isFinite(value) ? formatValue(value, field) : 'Unavailable';
+    if (mapProbeMetaElement) mapProbeMetaElement.textContent = meta;
+    if (mapProbeCoordinatesElement && mapProbe) mapProbeCoordinatesElement.textContent = mapProbeCoordinatesLabel(mapProbe.lat, mapProbe.lon);
+    if (mapProbeCopyButton) mapProbeCopyButton.disabled = !enabled;
+    if (mapProbeDownloadButton) mapProbeDownloadButton.disabled = !enabled;
+  }
+
+  function mapProbeReport() {
+    if (!mapProbe) return '';
+    const field = mapProbeDisplayField();
+    const value = mapProbeValueElement?.textContent || 'Unavailable';
+    const runLabel = currentRun?.issueLabel || currentRun?.label || modelLabel(currentModel);
+    return [
+      'SnezWeather Model Lab',
+      `${runLabel} · ${field.label} · ${mapProbeValidTimeLabel()}`,
+      `Value: ${value}`,
+      `Location: ${mapProbeCoordinatesLabel(mapProbe.lat, mapProbe.lon)}`,
+      `Method: ${mapProbeMetaElement?.textContent || 'Model field probe'}`
+    ].join('\n');
+  }
+
+  function copyTextFallback(text) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.append(textarea);
+    try {
+      textarea.select();
+      if (!document.execCommand('copy')) throw new Error('Clipboard copy was rejected.');
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  async function copyMapProbeReport() {
+    const report = mapProbeReport();
+    if (!report) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(report);
+      } else {
+        copyTextFallback(report);
+      }
+      if (mapProbeCopyButton) {
+        const original = mapProbeCopyButton.textContent;
+        mapProbeCopyButton.textContent = 'Copied';
+        window.setTimeout(() => { mapProbeCopyButton.textContent = original; }, 1200);
+      }
+    } catch {
+      try {
+        copyTextFallback(report);
+        if (mapProbeCopyButton) {
+          const original = mapProbeCopyButton.textContent;
+          mapProbeCopyButton.textContent = 'Copied';
+          window.setTimeout(() => { mapProbeCopyButton.textContent = original; }, 1200);
+        }
+      } catch {
+        if (mapProbeMetaElement) mapProbeMetaElement.textContent = 'Copy is unavailable in this browser; use Download report instead.';
+      }
+    }
+  }
+
+  function downloadMapProbeReport() {
+    const report = mapProbeReport();
+    if (!report) return;
+    const blob = new Blob([`${report}\n`], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `snezweather-model-probe-${mapProbe.lat.toFixed(3)}-${mapProbe.lon.toFixed(3)}.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function nearestLiveLocationSample(locations, field, hour, latitude, longitude) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    locations?.forEach((location) => {
+      const sampleLatitude = Number(location?.latitude);
+      const sampleLongitude = Number(location?.longitude);
+      if (!Number.isFinite(sampleLatitude) || !Number.isFinite(sampleLongitude)) return;
+      const distance = ((sampleLatitude - latitude) ** 2) + ((sampleLongitude - longitude) ** 2);
+      if (distance >= nearestDistance) return;
+      const value = valueAtHour(location, field.apiFields?.[0], hour);
+      if (!Number.isFinite(value)) return;
+      nearest = { value, latitude: sampleLatitude, longitude: sampleLongitude, distance };
+      nearestDistance = distance;
+    });
+    return nearest;
+  }
+
+  function updateMapProbeValue() {
+    if (!mapProbe || !mapProbePanelElement) return;
+    const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
+    let value = null;
+    let meta = `${field.label} · waiting for the selected model field`;
+    let enabled = false;
+    if (currentRun.sourceMode === 'artifact') {
+      value = interpolateScalarGrid(artifactScalarPayload, mapProbe.lat, mapProbe.lon);
+      if (Number.isFinite(value)) {
+        meta = `${mapProbeDisplayField(field).label} · native grid · bilinear interpolation · ${mapProbeValidTimeLabel()}`;
+        enabled = true;
+      } else if (artifactScalarPayload) {
+        meta = `${mapProbeDisplayField(field).label} · point is outside this published model grid`;
+      }
+    } else if (currentModel === 'ndfd') {
+      meta = `${field.label} · NDFD raster values are not published as a browser-readable point grid`;
+    } else if (fieldData?.locations) {
+      const sample = nearestLiveLocationSample(fieldData.locations, field, currentHour, mapProbe.lat, mapProbe.lon);
+      if (sample) {
+        value = sample.value;
+        meta = `${field.label} · nearest ${fieldData.grid.region.gridStep}° browser-grid sample at ${formatCoordinate(sample.latitude, 'N', 'S')}, ${formatCoordinate(sample.longitude, 'E', 'W')} · ${mapProbeValidTimeLabel()}`;
+        enabled = true;
+      } else {
+        meta = `${field.label} · no returned browser-grid sample at this point`;
+      }
+    }
+    setMapProbePanelState({ value, meta, enabled });
+  }
+
+  function inspectMapPoint(latitude, longitude) {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    mapProbe = { lat: latitude, lon: longitude };
+    mapProbeMarker?.remove();
+    mapProbeMarker = new Marker({ color: '#71b5d5', scale: .62 })
+      .setLngLat([longitude, latitude])
+      .addTo(map);
+    if (mapProbePanelElement) mapProbePanelElement.hidden = false;
+    if (mapProbeTitleElement) mapProbeTitleElement.textContent = 'Map point';
+    if (mapProbeCoordinatesElement) mapProbeCoordinatesElement.textContent = mapProbeCoordinatesLabel(latitude, longitude);
+    setMapProbePanelState({ meta: 'Reading the selected model grid…' });
+    updateMapProbeValue();
+  }
+
+  function useMapProbeLocation() {
+    if (!mapProbe || typeof onProbeLocationSelect !== 'function') return;
+    onProbeLocationSelect({
+      name: 'Pinned model point',
+      lat: mapProbe.lat,
+      lon: mapProbe.lon
+    });
+  }
+
   function setLocationProbe(field, value, note = '') {
     if (probeTitleElement) probeTitleElement.textContent = selectedLocationLabel();
     if (probeValueElement) probeValueElement.textContent = Number.isFinite(value) ? formatValue(value, field) : 'Unavailable';
@@ -1097,23 +1283,11 @@ export function createModelViewer({
     setLocationProbe(displayField, value, Number.isFinite(value)
       ? `${displayField.label} · native grid · bilinear interpolation`
       : `${displayField.label} · selected location is outside this model grid`);
+    updateMapProbeValue();
   }
 
   function nearestLiveLocationValue(locations, field, hour) {
-    let nearest = null;
-    let nearestDistance = Infinity;
-    locations.forEach((location) => {
-      const latitude = Number(location?.latitude);
-      const longitude = Number(location?.longitude);
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-      const distance = ((latitude - viewerLocation.lat) ** 2) + ((longitude - viewerLocation.lon) ** 2);
-      if (distance >= nearestDistance) return;
-      const value = valueAtHour(location, field.apiFields?.[0], hour);
-      if (!Number.isFinite(value)) return;
-      nearest = value;
-      nearestDistance = distance;
-    });
-    return nearest;
+    return nearestLiveLocationSample(locations, field, hour, viewerLocation.lat, viewerLocation.lon)?.value;
   }
 
   function clearLayers() {
@@ -1388,9 +1562,11 @@ export function createModelViewer({
   }
 
   function setReadout(field, hour, label = modelLabel(currentModel), validTime = null) {
+    currentValidTime = validTime;
     timeElement.textContent = validTime == null ? `Forecast hour +${hour}` : `Valid ${formatValidTime(validTime)} · +${hour}h`;
     if (validTimeElement) validTimeElement.textContent = validTime == null ? `Forecast hour +${hour}` : formatValidTime(validTime);
     statusElement.textContent = `${label} · ${field.label} · +${hour}h`;
+    updateMapProbeValue();
   }
 
   function artifactCoordinates(frame) {
@@ -1427,7 +1603,9 @@ export function createModelViewer({
     clearLayers();
     if (!timeline.product || !timeline.frames.length) {
       setTimeline(0, 1);
-      statusElement.textContent = `The selected fixed run does not publish a ${field.label} artifact yet. Select another product or Latest available.`;
+      statusElement.textContent = timeline.invalidFrames?.length
+        ? `The selected fixed run failed its valid-time consistency check for every ${field.label} frame. The viewer refused to display stale or mismatched frames.`
+        : `The selected fixed run does not publish a ${field.label} artifact yet. Select another product or Latest available.`;
       setReadout(field, 0, `${currentRun.modelLabel || modelLabel(currentModel)} · fixed run`);
       return;
     }
@@ -1605,11 +1783,15 @@ export function createModelViewer({
     queueArtifactWindDraw();
   });
   map.on('moveend', scheduleNdfdUpdate);
+  map.on('click', (event) => inspectMapPoint(Number(event?.lngLat?.lat), Number(event?.lngLat?.lng)));
   map.on('error', (event) => {
     if (event?.sourceId === 'osm') statusElement.textContent = 'Model basemap tiles are unavailable; the scientific field can still be inspected.';
     if (event?.sourceId === ARTIFACT_SOURCE_ID) statusElement.textContent = 'The selected fixed model frame could not be loaded.';
   });
   window.addEventListener('resize', () => { map.resize(); renderer.resize(); queueArtifactWindDraw(); });
+  mapProbeUseButton?.addEventListener('click', useMapProbeLocation);
+  mapProbeCopyButton?.addEventListener('click', copyMapProbeReport);
+  mapProbeDownloadButton?.addEventListener('click', downloadMapProbeReport);
 
   return {
     setHour(hour) { updateField(hour); },

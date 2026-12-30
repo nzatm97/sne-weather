@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261230-dynamic-contours-1" />
+    <link rel="stylesheet" href="styles.css?v=20261230-model-probe-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -106,6 +106,18 @@
                 <span id="spatialProbeValue">Loading…</span>
                 <small id="spatialProbeMeta">Reading the published model grid…</small>
               </div>
+              <aside id="spatialMapProbe" class="model-map-probe" aria-live="polite" aria-label="Model grid map probe" hidden>
+                <p class="eyebrow">Map probe</p>
+                <strong id="spatialMapProbeTitle">Map point</strong>
+                <span id="spatialMapProbeValue">Unavailable</span>
+                <small id="spatialMapProbeMeta">Click the map to inspect the selected model field.</small>
+                <small id="spatialMapProbeCoordinates" class="model-map-probe__coordinates"></small>
+                <div class="model-map-probe__actions">
+                  <button id="spatialMapProbeUse" class="btn btn-ghost" type="button">Set as selected location</button>
+                  <button id="spatialMapProbeCopy" class="btn btn-ghost" type="button" disabled>Copy report</button>
+                  <button id="spatialMapProbeDownload" class="btn btn-ghost" type="button" disabled>Download</button>
+                </div>
+              </aside>
               <div class="map-legend" aria-label="Model field legend"><span id="spatialLegendUnit">°F</span><div class="map-legend__bar"></div><div id="spatialLegendLabels" class="map-legend__labels"><span>-10</span><span>20</span><span>50</span><span>80</span></div><small id="spatialContourNote" class="map-legend__note">Contours: native grid overlay</small></div>
             </div>
             <div class="model-timeline">
@@ -154,6 +166,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/model-lab.js?v=20261230-dynamic-contours-3"></script>
+    <script type="module" src="js/model-lab.js?v=20261230-model-probe-1"></script>
   </body>
 </html>
