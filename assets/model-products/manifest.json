@@ -50,7 +50,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 3,
@@ -61,7 +64,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 6,
@@ -72,7 +78,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 9,
@@ -83,7 +92,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 12,
@@ -94,7 +106,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             }
           ]
         },
@@ -112,7 +127,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 3,
@@ -123,7 +141,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 6,
@@ -134,7 +155,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 9,
@@ -145,7 +169,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 12,
@@ -156,7 +183,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             }
           ]
         },
@@ -174,7 +204,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 3,
@@ -185,7 +218,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 6,
@@ -196,7 +232,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 9,
@@ -207,7 +246,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 12,
@@ -218,7 +260,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             }
           ]
         },
@@ -236,7 +281,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 3,
@@ -247,7 +295,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 6,
@@ -258,7 +309,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 9,
@@ -269,7 +323,10 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             },
             {
               "forecastHour": 12,
@@ -280,11 +337,20 @@
                 24.396308,
                 -66.885444,
                 49.384358
-              ]
+              ],
+              "crs": "EPSG:4326",
+              "projection": "WebMercator",
+              "renderProjection": "EPSG:3857"
             }
           ]
         }
-      ]
+      ],
+      "crs": "EPSG:4326",
+      "projection": "WebMercator",
+      "renderProjection": "EPSG:3857"
     }
-  ]
+  ],
+  "crs": "EPSG:4326",
+  "projection": "WebMercator",
+  "renderProjection": "EPSG:3857"
 }

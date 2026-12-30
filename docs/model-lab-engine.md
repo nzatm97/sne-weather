@@ -51,8 +51,12 @@ data to the Lower 48 and renders transparent, fixed-extent frames for:
 The script writes a schema-2 manifest plus PNG frames under a run-specific
 directory. Each run is rendered in a temporary directory and promoted only
 after all requested products finish; the manifest is replaced atomically. The
-manifest declares `EPSG:4326` / Plate Carrée coordinates, and each frame's
-bounding box is used directly for the MapLibre image corners.
+manifest declares WGS84 (`EPSG:4326`) geographic bounds and a Web Mercator
+(`EPSG:3857`) render projection. The model values and frame bounds remain
+geographic, while the PNG pixels are rendered in the same spherical Mercator
+space used by MapLibre. Each frame's bounding box can therefore be used
+directly for the MapLibre image corners without the vertical drift that occurs
+when a Plate Carrée PNG is placed on a Web Mercator map.
 Cartopy map context is retained by default so the scientific frame remains
 interpretable on its own; `--scientific-only` is available for a downstream
 viewer that supplies all geographic context itself.

@@ -202,20 +202,28 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
     longitude, _ = coordinate(dataset, ("longitude", "lon"))
     lat_values = np.asarray(latitude)
     lon_values = np.asarray(longitude)
-    projection = ccrs.PlateCarree()
-    # Match the output canvas to the geographic aspect ratio. MapLibre maps the
-    # full PNG to ``bbox``; a taller canvas would leave transparent bands above
-    # and below the plotted field and distort the apparent placement of data.
-    geographic_aspect = (MODEL_BOUNDS["north"] - MODEL_BOUNDS["south"]) / (
-        MODEL_BOUNDS["east"] - MODEL_BOUNDS["west"]
+    data_crs = ccrs.PlateCarree()
+    # MapLibre's camera uses spherical Web Mercator (EPSG:3857). Render the
+    # scientific image in that same projected coordinate space before mapping
+    # its geographic bbox to an image source. A Plate Carrée PNG mapped by only
+    # four geographic corners is vertically distorted in Web Mercator, which
+    # makes Cartopy boundaries and the interactive location marker disagree.
+    render_crs = ccrs.epsg(3857)
+    projected_corners = render_crs.transform_points(
+        data_crs,
+        np.asarray([MODEL_BOUNDS["west"], MODEL_BOUNDS["east"]]),
+        np.asarray([MODEL_BOUNDS["south"], MODEL_BOUNDS["north"]]),
     )
-    fig = plt.figure(figsize=(12, 12 * geographic_aspect), facecolor="none")
-    ax = plt.axes(projection=projection)
+    projected_width = abs(projected_corners[1, 0] - projected_corners[0, 0])
+    projected_height = abs(projected_corners[1, 1] - projected_corners[0, 1])
+    projected_aspect = projected_height / projected_width
+    fig = plt.figure(figsize=(12, 12 * projected_aspect), facecolor="none")
+    ax = plt.axes(projection=render_crs)
     ax.set_facecolor("none")
     ax.set_extent([
         MODEL_BOUNDS["west"], MODEL_BOUNDS["east"],
         MODEL_BOUNDS["south"], MODEL_BOUNDS["north"],
-    ], crs=projection)
+    ], crs=data_crs)
     if include_map_context:
         add_map_context(ax, cfeature)
 
@@ -228,15 +236,15 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
         units = str(pressure.attrs.get("units", "")).lower()
         if "pa" in units or (finite_range(pressure_values, np) and finite_range(pressure_values, np)[1] > 2000):
             pressure_values = pressure_values / 100
-        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=18, cmap="viridis", alpha=.9, transform=projection)
+        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=18, cmap="viridis", alpha=.9, transform=data_crs)
         pressure_range = finite_range(pressure_values, np)
         if pressure_range and pressure_range[1] > pressure_range[0]:
-            ax.contour(lon_values, lat_values, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=projection)
+            ax.contour(lon_values, lat_values, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=data_crs)
         if precipitation is not None:
             precip_values = to_2d(precipitation, np)
             precip_range = finite_range(precip_values, np)
             if precip_range and precip_range[1] > precip_range[0]:
-                ax.contour(lon_values, lat_values, precip_values, levels=5, colors="#f2f5f7", linewidths=.7, transform=projection)
+                ax.contour(lon_values, lat_values, precip_values, levels=5, colors="#f2f5f7", linewidths=.7, transform=data_crs)
         del filled
     else:
         temperature_names = ("2t", "t2m", "tmp2m", "temperature_2m") if config["level"] is None else ("t", "tmp", "temperature")
@@ -252,18 +260,18 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             units = str(temperature.attrs.get("units", "")).lower()
             if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
                 values = (values - 273.15) * 9 / 5 + 32
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="coolwarm", alpha=.9, transform=projection)
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="coolwarm", alpha=.9, transform=data_crs)
         elif config["fill"] == "height":
             if height is None:
                 raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
             values = to_2d(height, np)
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="PuBuGn", alpha=.9, transform=projection)
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="PuBuGn", alpha=.9, transform=data_crs)
         elif config["fill"] == "humidity":
             humidity = pressure_slice(find_var(dataset, ("r", "rh", "relative_humidity")), config["level"])
             if humidity is None:
                 raise ValueError(f"The GRIB file does not contain relative humidity at {config['level']} hPa.")
             values = np.clip(to_2d(humidity, np), 0, 100)
-            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 21), cmap="BrBG", alpha=.9, transform=projection)
+            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 21), cmap="BrBG", alpha=.9, transform=data_crs)
         elif config["fill"] == "wind":
             if u_wind is None or v_wind is None:
                 raise ValueError(f"The GRIB file does not contain wind components at {config['level']} hPa.")
@@ -275,12 +283,12 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
                 values = values * 2.236936
             elif "kt" in units or "knot" in units:
                 values = values * 1.150779
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="magma", alpha=.9, transform=projection)
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="magma", alpha=.9, transform=data_crs)
         if height is not None:
             height_values = to_2d(height, np)
             height_range = finite_range(height_values, np)
             if height_range and height_range[1] > height_range[0]:
-                ax.contour(lon_values, lat_values, height_values, levels=12, colors="#101c2b", linewidths=.75, transform=projection)
+                ax.contour(lon_values, lat_values, height_values, levels=12, colors="#101c2b", linewidths=.75, transform=data_crs)
         if u_wind is not None and v_wind is not None and len(lat_values) > 2 and len(lon_values) > 2:
             u_values = to_2d(u_wind, np)
             v_values = to_2d(v_wind, np)
@@ -288,7 +296,7 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             ax.barbs(
                 lon_values[::stride], lat_values[::stride],
                 u_values[::stride, ::stride], v_values[::stride, ::stride],
-                length=5.5, linewidth=.45, color="#101c2b", transform=projection,
+                length=5.5, linewidth=.45, color="#101c2b", transform=data_crs,
             )
 
     # Keep the image dimensions and geographic extent stable. Tight bounding
@@ -495,7 +503,8 @@ def main():
         "coverage": "Lower 48",
         "resolution": "Native GRIB2 grid rendered to georeferenced frame",
         "crs": "EPSG:4326",
-        "projection": "PlateCarree",
+        "projection": "WebMercator",
+        "renderProjection": "EPSG:3857",
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "products": products,
@@ -517,7 +526,8 @@ def main():
         "coverage": "Lower 48",
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "crs": "EPSG:4326",
-        "projection": "PlateCarree",
+        "projection": "WebMercator",
+        "renderProjection": "EPSG:3857",
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }

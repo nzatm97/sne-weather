@@ -681,6 +681,27 @@ export function createModelViewer({
     });
   }
 
+  function refineBasemapLabels() {
+    // The scientific frame supplies authoritative coastlines, states, and
+    // borders. Keep the vector basemap only for readable place labels, using a
+    // light neutral treatment that remains legible over both warm and cool
+    // model fields. The source style's font stack is preserved for glyph
+    // compatibility; only the casing and contrast are normalized here.
+    map.getStyle()?.layers?.forEach((layer) => {
+      if (layer.type !== 'symbol' || !layer.layout?.['text-field']) return;
+      try {
+        map.setLayoutProperty(layer.id, 'text-transform', 'none');
+        map.setPaintProperty(layer.id, 'text-color', '#e3edf5');
+        map.setPaintProperty(layer.id, 'text-halo-color', '#102337');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.35);
+        map.setPaintProperty(layer.id, 'text-halo-blur', .15);
+      } catch {
+        // A third-party style may expose a symbol layer without all optional
+        // text properties. Leave that layer at its source-style defaults.
+      }
+    });
+  }
+
   function ensureModelDomainLayers(bounds = REGIONS.lower48.bounds) {
     if (!map.getSource(MODEL_DOMAIN_FILL_SOURCE_ID)) {
       map.addSource(MODEL_DOMAIN_FILL_SOURCE_ID, {
@@ -789,10 +810,14 @@ export function createModelViewer({
   }
 
   function artifactCoordinates(frame) {
+    // Artifact pixels are rendered in Web Mercator (EPSG:3857) and the source
+    // bbox is expressed in WGS84. MapLibre can then map the four WGS84 corners
+    // into its own Web Mercator camera without the Plate Carrée vertical drift
+    // that previously put Hartford south of its Cartopy location.
     const bounds = frame?.bbox || currentRun?.bounds || artifactManifest?.bounds;
     if (!Array.isArray(bounds) || bounds.length !== 4) return imageCoordinates(REGIONS.lower48.bounds);
     const [west, south, east, north] = bounds.map(Number);
-    return [[west, north], [east, north], [east, south], [west, south]];
+    return imageCoordinates([[south, west], [north, east]]);
   }
 
   function preloadArtifactFrames(frames, selectedFrame) {
@@ -966,6 +991,7 @@ export function createModelViewer({
 
   map.on('load', () => {
     hideCompetingBasemapGeometry();
+    refineBasemapLabels();
     ensureModelDomainLayers(currentDomainBounds());
     map.fitBounds(mapBounds(getRegion(currentRegion, viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
     // Keep the Lower 48 as the minimum camera extent. The initial camera is
