@@ -1,8 +1,8 @@
 import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
-import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-1';
-import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261229-science-2';
+import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
+import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261229-science-3';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';

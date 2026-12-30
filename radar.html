@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Radar · SnezWeather</title>
-    <meta name="description" content="NOAA/NWS MRMS composite reflectivity radar for Southern New England and the Northeast." />
+    <meta name="description" content="NOAA/NWS MRMS composite reflectivity radar for the Lower 48." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -58,12 +58,12 @@
               <div class="radar-page-legend" aria-label="Approximate radar reflectivity legend in decibels relative to Z"><span>Reflectivity · dBZ</span><div class="radar-dbz-bar"></div><div class="radar-dbz-labels"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span><span>60+</span></div></div>
             </div>
             <div class="radar-dedicated-controls">
-              <div class="radar-control-row"><button id="radarPagePrev" class="btn btn-ghost" type="button">Prev</button><button id="radarPagePlay" class="btn btn-secondary" type="button">Play</button><button id="radarPageNext" class="btn btn-ghost" type="button">Next</button><button id="radarPageLatest" class="btn btn-ghost" type="button">Latest</button><label class="radar-speed-control">Speed<select id="radarPageSpeed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><label class="radar-opacity-control">Opacity<input id="radarPageOpacity" type="range" min="0.35" max="1" value="0.85" step="0.05" aria-label="Radar opacity" /></label></div>
+              <div class="radar-control-row"><button id="radarPagePrev" class="btn btn-ghost" type="button">Prev</button><button id="radarPagePlay" class="btn btn-secondary" type="button">Play</button><button id="radarPageNext" class="btn btn-ghost" type="button">Next</button><button id="radarPageLatest" class="btn btn-ghost" type="button">Latest</button><label class="radar-speed-control">Speed<select id="radarPageSpeed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label><label class="radar-opacity-control">Opacity<input id="radarPageOpacity" type="range" min="0.35" max="1" value="0.9" step="0.05" aria-label="Radar opacity" /></label></div>
               <input id="radarPageRange" type="range" min="0" max="0" value="0" aria-label="Radar observation timeline" />
               <div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
             </div>
             <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
-            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The viewer starts with the Lower 48 composite and requests time-specific 512px raster tiles for the current map view as you pan or zoom. Level-II station products require the separate WASM decoder phase described in the source notes.</p>
+            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The viewer starts with the Lower 48 composite and requests time-specific 512px raster tiles for the current map view as you pan or zoom. Adjacent frames are warmed in a bounded MapLibre cache for smoother playback. The product’s native grid is approximately 1 km; zooming beyond that scale enlarges real observations rather than adding artificial detail.</p>
           </section>
 
           <section class="radar-notes-grid" aria-label="Radar notes">
@@ -77,6 +77,6 @@
     <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a class="is-active" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
 
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/radar/radar-page.js?v=20261229-radar-gl-2"></script>
+    <script type="module" src="js/radar/radar-page.js?v=20261229-radar-gl-3"></script>
   </body>
 </html>

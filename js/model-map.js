@@ -1,4 +1,5 @@
-import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-1';
+import { Map as MapLibreMap, Marker, NavigationControl } from '../assets/vendor/maplibre-gl.mjs';
+import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -6,6 +7,8 @@ const NDFD_IMAGE_LAYERS = new Map([[0, 8], [3, 12], [6, 16], [9, 20], [12, 24], 
 const GRID_BATCH_SIZE = 256;
 const GRID_REQUEST_GAP_MS = 350;
 const MODEL_FIELD_CACHE_TTL_MS = 15 * 60 * 1000;
+const NDFD_SOURCE_ID = 'snezweather-ndfd-temperature';
+const NDFD_LAYER_ID = 'snezweather-ndfd-temperature-layer';
 const modelFieldCache = new Map();
 let gridRequestTail = Promise.resolve();
 let nextGridRequestAt = 0;
@@ -157,16 +160,52 @@ function createGrid(regionId, modelId = '') {
 }
 
 function buildExportUrl(bounds, imageLayerId, width, height) {
-  const southWest = bounds.getSouthWest();
-  const northEast = bounds.getNorthEast();
+  const [[south, west], [north, east]] = bounds;
   const params = new URLSearchParams({
-    bbox: `${southWest.lng},${southWest.lat},${northEast.lng},${northEast.lat}`,
+    bbox: `${west},${south},${east},${north}`,
     bboxSR: '4326', imageSR: '4326',
     size: `${Math.max(640, Math.min(width, 1600))},${Math.max(320, Math.min(height, 1000))}`,
     imageDpi: '96', format: 'png32', transparent: 'true', layers: `show:${imageLayerId}`,
     time: `${Date.now()}`, f: 'image'
   });
   return `${NDFD_TEMP_SERVICE}?${params.toString()}`;
+}
+
+function mapBounds(bounds) {
+  const [[south, west], [north, east]] = bounds;
+  return [[west, south], [east, north]];
+}
+
+function imageCoordinates(bounds) {
+  const [[south, west], [north, east]] = bounds;
+  return [[west, north], [east, north], [east, south], [west, south]];
+}
+
+function mapStyle() {
+  return {
+    version: 8,
+    sources: {
+      osm: {
+        type: 'raster',
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }
+    },
+    layers: [{
+      id: 'snezweather-model-basemap',
+      type: 'raster',
+      source: 'osm',
+      paint: {
+        'raster-saturation': -0.72,
+        'raster-brightness-min': 0.04,
+        'raster-brightness-max': 0.72,
+        'raster-contrast': 0.08,
+        'raster-fade-duration': 0
+      }
+    }]
+  };
 }
 
 async function fetchJson(url, { signal } = {}) {
@@ -298,12 +337,13 @@ async function fetchGridData(model, field, grid, signal, onProgress) {
 class ScientificCanvasRenderer {
   constructor(map) {
     this.map = map;
-    this.pane = map.createPane('scienceCanvasPane');
-    this.pane.style.zIndex = '350';
+    this.container = map.getContainer();
+    this.container.style.position = 'relative';
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'model-science-canvas';
+    this.canvas.style.zIndex = '1';
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.pane.append(this.canvas);
+    this.container.append(this.canvas);
     this.context = this.canvas.getContext('2d', { alpha: true });
     this.data = null;
     this.opacity = .82;
@@ -373,7 +413,7 @@ class ScientificCanvasRenderer {
   draw() {
     if (!this.context || !this.data) return;
     const { grid, field } = this.data;
-    const size = this.map.getSize();
+    const size = { x: this.container.clientWidth, y: this.container.clientHeight };
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.max(1, Math.round(size.x * ratio));
     const height = Math.max(1, Math.round(size.y * ratio));
@@ -385,8 +425,8 @@ class ScientificCanvasRenderer {
     }
     this.context.clearRect(0, 0, width, height);
     const [[south, west], [north, east]] = grid.region.bounds;
-    const topLeft = this.map.latLngToContainerPoint([north, west]);
-    const bottomRight = this.map.latLngToContainerPoint([south, east]);
+    const topLeft = this.map.project([west, north]);
+    const bottomRight = this.map.project([east, south]);
     const left = Math.min(topLeft.x, bottomRight.x);
     const top = Math.min(topLeft.y, bottomRight.y);
     const fieldWidth = Math.abs(bottomRight.x - topLeft.x);
@@ -427,7 +467,7 @@ class ScientificCanvasRenderer {
   }
 
   project(lat, lon) {
-    const point = this.map.latLngToContainerPoint([lat, lon]);
+    const point = this.map.project([lon, lat]);
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     return { x: point.x * ratio, y: point.y * ratio };
   }
@@ -537,18 +577,24 @@ export function createModelViewer({
   mapElement, statusElement, timeElement, titleElement, sourceNoteElement,
   legendUnitElement, legendLabelsElement, initialModel = 'ndfd'
 }) {
-  if (!mapElement || typeof L === 'undefined') {
+  if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
     return null;
   }
 
-  const map = L.map(mapElement, { zoomControl: false, minZoom: 4, maxZoom: 10 }).fitBounds(REGIONS.northeast.bounds);
-  L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
+  const map = new MapLibreMap({
+    container: mapElement,
+    style: mapStyle(),
+    center: [-74, 42.5],
+    zoom: 5,
+    minZoom: 3,
+    maxZoom: 10,
+    dragRotate: false,
+    pitchWithRotate: false,
+    attributionControl: true
+  });
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   const renderer = new ScientificCanvasRenderer(map);
-  let overlay = null;
   let marker = null;
   let currentHour = 3;
   let currentRegion = 'northeast';
@@ -558,6 +604,8 @@ export function createModelViewer({
   let activeRequestController = null;
   let fieldDataKey = '';
   let fieldData = null;
+  let resolveMapReady;
+  const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
   function updateTitle() {
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
@@ -577,16 +625,16 @@ export function createModelViewer({
 
   function updateMarker(location = selectedLocation()) {
     if (!Number.isFinite(Number(location.lat)) || !Number.isFinite(Number(location.lon))) return;
-    marker?.remove();
-    marker = L.circleMarker([Number(location.lat), Number(location.lon)], {
-      radius: 7, color: '#101c2b', weight: 3, fillColor: '#e3b878', fillOpacity: 1
-    }).addTo(map);
-    marker.bindTooltip(location.name || 'Selected location', { direction: 'top', offset: [0, -6] });
+    mapReady.then(() => {
+      marker?.remove();
+      marker = new Marker({ color: '#e3b878', scale: .78 })
+        .setLngLat([Number(location.lon), Number(location.lat)])
+        .addTo(map);
+    });
   }
 
   function clearLayers() {
-    overlay?.remove();
-    overlay = null;
+    if (map.getLayer(NDFD_LAYER_ID)) map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'none');
     renderer.clear();
   }
 
@@ -596,6 +644,7 @@ export function createModelViewer({
   }
 
   async function updateNdfd(hour = currentHour) {
+    await mapReady;
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     currentHour = Number(hour);
     updateTitle();
@@ -606,12 +655,22 @@ export function createModelViewer({
       return;
     }
     const layerId = NDFD_IMAGE_LAYERS.get(currentHour) || NDFD_IMAGE_LAYERS.get(3);
-    const bounds = map.getBounds();
+    const currentBounds = map.getBounds();
+    const bounds = [[currentBounds.getSouth(), currentBounds.getWest()], [currentBounds.getNorth(), currentBounds.getEast()]];
     const url = buildExportUrl(bounds, layerId, mapElement.clientWidth, mapElement.clientHeight);
-    const nextOverlay = L.imageOverlay(url, bounds, { opacity: .82, interactive: false });
-    nextOverlay.on('error', () => { statusElement.textContent = 'NWS / NDFD image service is unavailable right now.'; });
-    nextOverlay.addTo(map);
-    overlay = nextOverlay;
+    const source = map.getSource(NDFD_SOURCE_ID);
+    if (!source) {
+      map.addSource(NDFD_SOURCE_ID, { type: 'image', url, coordinates: imageCoordinates(bounds) });
+      map.addLayer({
+        id: NDFD_LAYER_ID,
+        type: 'raster',
+        source: NDFD_SOURCE_ID,
+        paint: { 'raster-opacity': .9, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' }
+      });
+    } else {
+      source.updateImage({ url, coordinates: imageCoordinates(bounds) });
+      map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'visible');
+    }
     setReadout(field, currentHour, 'NWS / NDFD');
   }
 
@@ -622,6 +681,7 @@ export function createModelViewer({
   }
 
   async function updateModelField(hour = currentHour) {
+    await mapReady;
     currentHour = Number(hour);
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     const model = SUPPORTED_MAP_MODELS.find((item) => item.id === currentModel);
@@ -638,7 +698,7 @@ export function createModelViewer({
     const grid = createGrid(currentRegion, currentModel);
     const cacheKey = fieldCacheKey(model, field, grid);
     const cached = getCachedModelField(cacheKey);
-    if (grid.regionId !== currentRegion) map.fitBounds(grid.region.bounds);
+    if (grid.regionId !== currentRegion) map.fitBounds(mapBounds(grid.region.bounds), { padding: 20, duration: 0 });
     updateTitle();
     clearLayers();
     if (cached) {
@@ -683,18 +743,26 @@ export function createModelViewer({
     window.setTimeout(() => updateNdfd(currentHour), 260);
   }
 
-  updateMarker();
-  updateTitle();
-  updateField();
+  map.on('load', () => {
+    map.fitBounds(mapBounds(REGIONS.northeast.bounds), { padding: 20, duration: 0 });
+    resolveMapReady(map);
+    updateMarker();
+    updateTitle();
+    updateField();
+  });
   map.on('move', () => renderer.queueDraw());
   map.on('moveend', scheduleNdfdUpdate);
-  window.addEventListener('resize', () => { map.invalidateSize(); renderer.resize(); });
+  map.on('error', (event) => {
+    if (event?.sourceId === 'osm') statusElement.textContent = 'Model basemap tiles are unavailable; the scientific field can still be inspected.';
+  });
+  window.addEventListener('resize', () => { map.resize(); renderer.resize(); });
 
   return {
     setHour(hour) { updateField(hour); },
     setLocation(location) {
       updateMarker(location);
-      map.setView([Number(location.lat), Number(location.lon)], Math.max(map.getZoom(), 6));
+      map.setCenter([Number(location.lon), Number(location.lat)]);
+      map.setZoom(Math.max(map.getZoom(), 6));
     },
     setModel(modelId) {
       if (!SUPPORTED_MAP_MODELS.some((model) => model.id === modelId)) return;
@@ -711,12 +779,12 @@ export function createModelViewer({
     setRegion(regionId) {
       currentRegion = REGIONS[regionId] ? regionId : 'northeast';
       fieldData = null;
-      map.fitBounds(REGIONS[currentRegion].bounds);
+      map.fitBounds(mapBounds(REGIONS[currentRegion].bounds), { padding: 20, duration: 0 });
       updateField(currentHour);
     },
     setOpacity(value) {
       renderer.setOpacity(value);
-      overlay?.setOpacity(Number(value));
+      if (map.getLayer(NDFD_LAYER_ID)) map.setPaintProperty(NDFD_LAYER_ID, 'raster-opacity', Number(value));
     },
     play({ onFrame } = {}) {
       let frame = currentHour;
@@ -729,7 +797,7 @@ export function createModelViewer({
       return () => window.clearInterval(timer);
     },
     resize() {
-      map.invalidateSize();
+      map.resize();
       renderer.resize();
       if (currentModel === 'ndfd') scheduleNdfdUpdate();
     }

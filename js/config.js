@@ -6,10 +6,12 @@ export const CONFIG = {
       radarBounds: [[24.396308, -124.848974], [49.384358, -66.885444]],
       radarImageWidth: 1400,
       maxRadarFrames: 20,
-      radarOpacity: 0.72,
-      radarFps: 1.6,
-      radarPrefetchAhead: 4,
-      radarCacheSize: 10,
+      // Keep the observed echoes prominent without hiding the basemap.
+      radarOpacity: 0.9,
+      radarFps: 2.2,
+      radarPrefetchAhead: 2,
+      radarPrefetchBehind: 1,
+      radarCacheSize: 5,
       darkTiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       attribution:
         '&copy; OpenStreetMap contributors &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'

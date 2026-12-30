@@ -3194,15 +3194,12 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
   pointer-events: none;
 }
 
 .model-map--sampled-grid {
   background: #102337;
-}
-
-.model-map--sampled-grid .leaflet-tile-pane {
-  filter: saturate(.72) brightness(.76);
 }
 
 .map-readout,

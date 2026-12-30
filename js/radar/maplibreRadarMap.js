@@ -1,8 +1,6 @@
 import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from '../../assets/vendor/maplibre-gl.mjs';
-import { CONFIG } from '../config.js?v=20261229-radar-gl-2';
+import { CONFIG } from '../config.js?v=20261229-radar-gl-3';
 
-const RADAR_SOURCE_ID = 'snezweather-mrms';
-const RADAR_LAYER_ID = 'snezweather-mrms-layer';
 const ALERT_SOURCE_ID = 'snezweather-nws-alerts';
 const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';
 const ALERT_LINE_LAYER_ID = 'snezweather-nws-alert-line';
@@ -18,6 +16,18 @@ function mapBounds(bounds) {
 function radarRasterTileUrl(timeMs = 0) {
   const timeParam = timeMs ? `&TIME=${encodeURIComponent(new Date(timeMs).toISOString())}` : '';
   return `${WMS_ENDPOINT}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${WMS_LAYER}&STYLES=radar_reflectivity&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=${WMS_TILE_SIZE}&HEIGHT=${WMS_TILE_SIZE}&TILED=TRUE${timeParam}`;
+}
+
+function frameKey(frame) {
+  return String(Number(frame?.time) || '');
+}
+
+function frameSourceId(key) {
+  return `snezweather-mrms-${key}`;
+}
+
+function frameLayerId(key) {
+  return `snezweather-mrms-layer-${key}`;
 }
 
 function alertColor(severity = '') {
@@ -123,34 +133,97 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onM
   let readyResolve;
   const ready = new Promise((resolve) => { readyResolve = resolve; });
   let isReady = false;
+  let isMoving = false;
+  let activeFrameKey = '';
+  let desiredOpacity = CONFIG.map.radarOpacity;
+  let cacheClock = 0;
+  const frameLayers = new Map();
 
-  map.on('load', () => {
-    isReady = true;
-    map.addSource(RADAR_SOURCE_ID, {
+  function setFrameLayerVisible(entry, visible) {
+    if (!map.getLayer(entry.layerId)) return;
+    map.setLayoutProperty(entry.layerId, 'visibility', visible ? 'visible' : 'none');
+  }
+
+  function setFrameLayerOpacity(entry, active) {
+    if (!map.getLayer(entry.layerId)) return;
+    map.setPaintProperty(entry.layerId, 'raster-opacity', active ? desiredOpacity : 0.001);
+  }
+
+  function addFrameLayer(frame) {
+    const key = frameKey(frame);
+    if (!key) return null;
+    const existing = frameLayers.get(key);
+    if (existing) {
+      existing.lastUsed = ++cacheClock;
+      return existing;
+    }
+    const sourceId = frameSourceId(key);
+    const layerId = frameLayerId(key);
+    map.addSource(sourceId, {
       type: 'raster',
-      tiles: [radarRasterTileUrl()],
+      tiles: [radarRasterTileUrl(frame.time * 1000)],
+      // Match the 512px WMS response; changing this does not create new source detail.
       tileSize: WMS_TILE_SIZE,
       minzoom: 0,
       maxzoom: 12,
       attribution: 'NOAA/NWS MRMS'
     });
     map.addLayer({
-      id: RADAR_LAYER_ID,
+      id: layerId,
       type: 'raster',
-      source: RADAR_SOURCE_ID,
+      source: sourceId,
       paint: {
-        'raster-opacity': CONFIG.map.radarOpacity,
+        // A nearly transparent visible layer allows MapLibre to warm adjacent tiles.
+        'raster-opacity': 0.001,
         'raster-fade-duration': 0,
         'raster-resampling': 'nearest'
       }
     }, ALERT_FILL_LAYER_ID);
+    const entry = { key, sourceId, layerId, lastUsed: ++cacheClock };
+    frameLayers.set(key, entry);
+    return entry;
+  }
+
+  function trimFrameCache(keepKeys = new Set()) {
+    const limit = Math.max(3, Number(CONFIG.map.radarCacheSize) || 5);
+    if (frameLayers.size <= limit) return;
+    const candidates = [...frameLayers.values()]
+      .filter((entry) => entry.key !== activeFrameKey && !keepKeys.has(entry.key))
+      .sort((a, b) => a.lastUsed - b.lastUsed);
+    while (frameLayers.size > limit && candidates.length) {
+      const entry = candidates.shift();
+      if (map.getLayer(entry.layerId)) map.removeLayer(entry.layerId);
+      if (map.getSource(entry.sourceId)) map.removeSource(entry.sourceId);
+      frameLayers.delete(entry.key);
+    }
+  }
+
+  function restorePrefetchLayers() {
+    frameLayers.forEach((entry) => {
+      setFrameLayerVisible(entry, true);
+      setFrameLayerOpacity(entry, entry.key === activeFrameKey);
+    });
+  }
+
+  map.on('load', () => {
+    isReady = true;
     map.fitBounds(mapBounds(bounds), { padding: 20, maxZoom: 5, duration: 0 });
     readyResolve(map);
   });
-  map.on('moveend', () => onMoveEnd?.());
+  map.on('movestart', () => {
+    isMoving = true;
+    frameLayers.forEach((entry) => {
+      if (entry.key !== activeFrameKey) setFrameLayerVisible(entry, false);
+    });
+  });
+  map.on('moveend', () => {
+    isMoving = false;
+    restorePrefetchLayers();
+    onMoveEnd?.();
+  });
   map.on('idle', () => onFrameIdle?.());
   map.on('error', (event) => {
-    if (event?.sourceId === RADAR_SOURCE_ID || event?.source?.id === RADAR_SOURCE_ID) {
+    if (event?.sourceId?.startsWith('snezweather-mrms-') || event?.source?.id?.startsWith('snezweather-mrms-')) {
       onError?.(event.error || new Error('NOAA radar tile request failed.'));
     }
   });
@@ -174,16 +247,28 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onM
   return {
     map,
     ready: waitUntilReady,
-    async setFrame(frame) {
+    async setFrame(frame, { preload = [] } = {}) {
       await waitUntilReady();
-      const source = map.getSource(RADAR_SOURCE_ID);
-      if (!source || !frame?.time) return false;
-      source.setTiles([radarRasterTileUrl(frame.time * 1000)]);
+      const active = addFrameLayer(frame);
+      if (!active) return false;
+      activeFrameKey = active.key;
+      const keepKeys = new Set([active.key]);
+      preload.forEach((nextFrame) => {
+        const entry = addFrameLayer(nextFrame);
+        if (entry) keepKeys.add(entry.key);
+      });
+      frameLayers.forEach((entry) => {
+        setFrameLayerVisible(entry, !isMoving || entry.key === activeFrameKey);
+        setFrameLayerOpacity(entry, entry.key === activeFrameKey);
+      });
+      trimFrameCache(keepKeys);
       map.triggerRepaint();
       return true;
     },
     setOpacity(value) {
-      map.setPaintProperty(RADAR_LAYER_ID, 'raster-opacity', Math.min(1, Math.max(0, Number(value) || 0)));
+      desiredOpacity = Math.min(1, Math.max(0, Number(value) || 0));
+      const active = frameLayers.get(activeFrameKey);
+      if (active) setFrameLayerOpacity(active, true);
     },
     setAlerts(data) {
       const source = map.getSource(ALERT_SOURCE_ID);

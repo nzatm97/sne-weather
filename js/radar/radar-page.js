@@ -1,6 +1,6 @@
-import { CONFIG } from '../config.js?v=20261229-radar-gl-2';
-import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-radar-gl-2';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261229-radar-gl-2';
+import { CONFIG } from '../config.js?v=20261229-radar-gl-3';
+import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-radar-gl-3';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261229-radar-gl-3';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -65,6 +65,19 @@ function frameIndexForTime(time) {
   return frames.findIndex((frame) => frame.time === time);
 }
 
+function prefetchFrames(index) {
+  const preload = [];
+  const ahead = Math.max(0, Number(CONFIG.map.radarPrefetchAhead) || 0);
+  const behind = Math.max(0, Number(CONFIG.map.radarPrefetchBehind) || 0);
+  for (let offset = 1; offset <= ahead; offset += 1) {
+    if (frames.length) preload.push(frames[(index + offset) % frames.length]);
+  }
+  for (let offset = 1; offset <= behind; offset += 1) {
+    if (frames.length) preload.push(frames[(index - offset + frames.length) % frames.length]);
+  }
+  return preload;
+}
+
 function updateFrameReadout(index) {
   const frame = frames[index];
   if (!frame) return;
@@ -121,6 +134,8 @@ async function ensureMap() {
     }
   });
   await radarMap.ready();
+  // Keep the visible control and renderer synchronized when the default changes.
+  radarMap.setOpacity(Number(elements.opacity.value));
   return true;
 }
 
@@ -147,13 +162,13 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     elements.range.max = String(frames.length - 1);
     const previousIndex = previousTime ? frameIndexForTime(previousTime) : -1;
     const targetIndex = preserveTime && previousIndex >= 0 ? previousIndex : frames.length - 1;
-    const ready = await radarMap.setFrame(frames[targetIndex]);
+    const ready = await radarMap.setFrame(frames[targetIndex], { preload: prefetchFrames(targetIndex) });
     if (!ready) throw new Error('NOAA returned radar metadata, but the MRMS map source could not be mounted.');
 
     radarController = new RadarController({
       getFrameCount: () => frames.length,
       onFrame: async (index) => {
-        const ready = await radarMap.setFrame(frames[index]);
+        const ready = await radarMap.setFrame(frames[index], { preload: prefetchFrames(index) });
         return ready ? index : radarController?.currentIndex ?? index;
       },
       onTick: updateFrameReadout,

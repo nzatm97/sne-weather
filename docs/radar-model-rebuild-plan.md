@@ -19,7 +19,9 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 2. Render NOAA/NWS MRMS composite reflectivity through the public time-enabled WMS layer, using 512px MapLibre raster tile requests that follow the current viewport. Keep the NOAA REST ImageServer for frame metadata and use nearest-time matching when the two published timestamp lists differ by a few seconds.
 3. Preserve the Lower 48 overview, regional quick zooms, NWS alert polygons, frame timeline, playback, opacity, timestamps, and fullscreen controls.
 4. Add stronger tile-load diagnostics and Safari/mobile verification.
-5. Treat native Level-II station products, velocity, and dual-polarization interrogation as a later decoder/renderer phase rather than exposing nonfunctional controls.
+5. Warm a small number of adjacent frames in MapLibre's WebGL raster pipeline, keep playback layers bounded, and pause non-current preloads while the map is moving.
+6. Treat native Level-II station products, velocity, and dual-polarization interrogation as a later decoder/renderer phase rather than exposing nonfunctional controls.
+7. Preserve the MRMS product's nearest-neighbor display. The approximately 1 km source grid is the scientific resolution ceiling; zooming past it must not be presented as newly resolved information.
 
 ## Model Lab phases
 
@@ -34,13 +36,22 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 1. Radar renderer proof of concept: one current MRMS frame visible on the new MapLibre surface.
 2. Radar timeline and playback across observation frames.
 3. Radar pan/zoom, alert overlays, and mobile/Safari verification.
-4. Model Lab engine proof of concept with one real model run and product.
+4. Model Lab shared MapLibre shell with one live official/model field product.
 5. Model timeline, run selection, and product expansion.
+
+## Current refinement status
+
+- Radar's default opacity is 0.90, with 0.5× through 4× playback choices.
+- Radar playback keeps a bounded active/adjacent-frame cache (two frames ahead, one behind by default) and uses MapLibre WebGL layers rather than requesting a new full image for each step.
+- Radar tiles use nearest-neighbor resampling. The source is a quality-controlled MRMS composite grid, not native station Level-II data; higher-fidelity station products remain a separate decoder phase.
+- Model Lab now uses the same locally vendored MapLibre map shell as Radar. Its live field values remain an explicit Open-Meteo/browser pathway until a reviewed GRIB2-backed product is available.
 
 ## Data and hosting constraints
 
 The first radar phase can use public NOAA services without a paid API key. A continuously refreshed model-tile catalog will eventually require a scheduled preprocessing process and a place to serve generated artifacts. GitHub Pages can host reviewed static artifacts, but it cannot itself perform the recurring GRIB2 download, decode, reprojection, and tile-generation job.
 
+Keep a future data backend behind stable manifests and provider adapters: model, run cycle, product, valid time, geographic extent, artifact URL, checksum/version, and attribution. The browser should consume those manifests and static tile/PMTiles artifacts; it should not need to know whether they were produced by GitHub Actions, a VPS, or another approved worker. GitHub Actions, object storage such as Cloudflare R2, and a low-cost Linux VPS are future evaluation options only. No paid infrastructure, account changes, secrets, scheduled jobs, or deployment settings are part of the current implementation.
+
 ## Current implementation note
 
-The dedicated radar page is the first migration target. The existing forecast-page radar preview remains on its current path temporarily so this change can be reviewed in isolation.
+The dedicated radar page remains the first migration target. The existing forecast-page radar preview remains on its current path temporarily so this change can be reviewed in isolation. Model Lab has begun the next phase by sharing the MapLibre shell; the GRIB2 preprocessing and artifact-serving phase still requires an explicit infrastructure decision later.
