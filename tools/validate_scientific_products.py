@@ -89,28 +89,39 @@ def validate_frame_data(root: Path, source: str, errors: list[str], context: str
         fail(errors, f"{context}: frame data fields must be an object: {source}")
         return
     scalar = fields.get("scalarGrid")
-    if scalar is not None:
-        if not isinstance(scalar, dict):
-            fail(errors, f"{context}: scalarGrid must be an object: {source}")
-        else:
-            rows = scalar.get("rows")
-            columns = scalar.get("columns")
-            latitudes = scalar.get("latitudes")
-            longitudes = scalar.get("longitudes")
-            values = scalar.get("values")
-            if (
-                not isinstance(rows, int) or rows < 1
-                or not isinstance(columns, int) or columns < 1
-                or not isinstance(latitudes, list) or len(latitudes) != rows
-                or not isinstance(longitudes, list) or len(longitudes) != columns
-                or not isinstance(values, list) or len(values) != rows * columns
-            ):
-                fail(errors, f"{context}: scalarGrid dimensions do not match arrays: {source}")
-            elif any(
-                value is not None and not isinstance(value, (int, float))
-                for value in values
-            ):
-                fail(errors, f"{context}: scalarGrid values must be numeric or null: {source}")
+    contour_grids = fields.get("contourGrids", [])
+    if contour_grids is None:
+        contour_grids = []
+    if not isinstance(contour_grids, list):
+        fail(errors, f"{context}: contourGrids must be an array: {source}")
+        contour_grids = []
+
+    grids = ([scalar] if scalar is not None else []) + contour_grids
+    for grid_index, grid in enumerate(grids):
+        grid_context = f"{context}: grid {grid_index}"
+        if not isinstance(grid, dict):
+            fail(errors, f"{grid_context} must be an object: {source}")
+            continue
+        rows = grid.get("rows")
+        columns = grid.get("columns")
+        latitudes = grid.get("latitudes")
+        longitudes = grid.get("longitudes")
+        values = grid.get("values")
+        if (
+            not isinstance(rows, int) or rows < 1
+            or not isinstance(columns, int) or columns < 1
+            or not isinstance(latitudes, list) or len(latitudes) != rows
+            or not isinstance(longitudes, list) or len(longitudes) != columns
+            or not isinstance(values, list) or len(values) != rows * columns
+        ):
+            fail(errors, f"{grid_context} dimensions do not match arrays: {source}")
+        elif any(
+            value is not None and not isinstance(value, (int, float))
+            for value in values
+        ):
+            fail(errors, f"{grid_context} values must be numeric or null: {source}")
+        if grid.get("contourInterval") is not None and not isinstance(grid.get("contourInterval"), (int, float)):
+            fail(errors, f"{grid_context} contourInterval must be numeric: {source}")
     wind = fields.get("wind")
     if wind is None:
         return

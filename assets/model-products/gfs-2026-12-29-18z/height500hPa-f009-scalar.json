@@ -23557,7 +23557,10 @@
         5375
       ],
       "layout": "row-major latitude then longitude",
-      "interpolation": "bilinear on the published native grid"
-    }
+      "interpolation": "bilinear on the published native grid",
+      "contourInterval": 60,
+      "contourLabel": "height contours"
+    },
+    "contourGrids": []
   }
 }

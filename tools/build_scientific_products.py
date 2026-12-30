@@ -59,36 +59,52 @@ PRODUCTS = {
         "unit": "°F",
         "level": None,
         "fill": "temperature",
+        "contour_interval": 10,
+        "contour_label": "isotherms",
     },
     "temperature850hPa": {
         "title": "850-hPa temperature, heights, and wind",
         "unit": "°F",
         "level": 850,
         "fill": "temperature",
+        "contour_interval": 5,
+        "contour_label": "isotherms",
+        "height_contour_interval": 60,
     },
     "height500hPa": {
         "title": "500-hPa geopotential height and wind",
         "unit": "m",
         "level": 500,
         "fill": "height",
+        "contour_interval": 60,
+        "contour_label": "height contours",
     },
     "pressureMsl": {
         "title": "Mean sea-level pressure and precipitation",
         "unit": "hPa",
         "level": None,
         "fill": "pressure",
+        "contour_interval": 4,
+        "contour_label": "isobars",
+        "precip_contour_interval": 0.1,
     },
     "humidity700hPa": {
         "title": "700-hPa relative humidity, heights, and wind",
         "unit": "%",
         "level": 700,
         "fill": "humidity",
+        "contour_interval": 10,
+        "contour_label": "relative-humidity contours",
+        "height_contour_interval": 60,
     },
     "windSpeed300hPa": {
         "title": "300-hPa wind speed, heights, and wind",
         "unit": "mph",
         "level": 300,
         "fill": "wind",
+        "contour_interval": 30,
+        "contour_label": "wind-speed contours",
+        "height_contour_interval": 60,
     },
 }
 
@@ -282,27 +298,18 @@ def scalar_field(dataset, product_id, np):
     return None
 
 
-def scalar_grid_payload(dataset, product_id, np):
-    values, unit = scalar_field(dataset, product_id, np)
-    latitude, _ = coordinate(dataset, ("latitude", "lat"))
-    longitude, _ = coordinate(dataset, ("longitude", "lon"))
-    lat_values = np.asarray(latitude)
-    lon_values = np.asarray(longitude)
-    if values.shape != (len(lat_values), len(lon_values)):
-        return None
-    scale = .01 if product_id in {"temperature", "temperature850hPa"} else .1
-    if product_id == "height500hPa":
-        scale = 1
+def serialize_grid_payload(values, lat_values, lon_values, name, unit, scale, contour_interval, contour_label):
+    """Serialize one native grid plus enough metadata for browser contours."""
     serialized = []
     for value in values.reshape(-1):
         numeric = float(value)
         serialized.append(
             -32768
-            if not np.isfinite(numeric)
+            if not numeric == numeric or numeric in (float("inf"), float("-inf"))
             else max(-32767, min(32767, round(numeric / scale)))
         )
     return {
-        "name": product_id,
+        "name": name,
         "unit": unit,
         "encoding": "int16",
         "scale": scale,
@@ -315,7 +322,74 @@ def scalar_grid_payload(dataset, product_id, np):
         "values": serialized,
         "layout": "row-major latitude then longitude",
         "interpolation": "bilinear on the published native grid",
+        "contourInterval": contour_interval,
+        "contourLabel": contour_label,
     }
+
+
+def scalar_grid_payload(dataset, product_id, np):
+    values, unit = scalar_field(dataset, product_id, np)
+    latitude, _ = coordinate(dataset, ("latitude", "lat"))
+    longitude, _ = coordinate(dataset, ("longitude", "lon"))
+    lat_values = np.asarray(latitude)
+    lon_values = np.asarray(longitude)
+    if values.shape != (len(lat_values), len(lon_values)):
+        return None
+    scale = .01 if product_id in {"temperature", "temperature850hPa"} else .1
+    if product_id == "height500hPa":
+        scale = 1
+    config = PRODUCTS[product_id]
+    return serialize_grid_payload(
+        values,
+        lat_values,
+        lon_values,
+        product_id,
+        unit,
+        scale,
+        config["contour_interval"],
+        config["contour_label"],
+    )
+
+
+def auxiliary_contour_payloads(dataset, product_id, np):
+    """Return optional native grids such as geopotential-height contours."""
+    config = PRODUCTS[product_id]
+    latitude, _ = coordinate(dataset, ("latitude", "lat"))
+    longitude, _ = coordinate(dataset, ("longitude", "lon"))
+    lat_values = np.asarray(latitude)
+    lon_values = np.asarray(longitude)
+    payloads = []
+    if config.get("height_contour_interval"):
+        height = pressure_slice(find_var(dataset, ("gh", "hgt", "geopotential_height")), config["level"])
+        if height is not None:
+            values = to_2d(height, np)
+            if values.shape == (len(lat_values), len(lon_values)):
+                payloads.append(serialize_grid_payload(
+                    values,
+                    lat_values,
+                    lon_values,
+                    "geopotentialHeight",
+                    "m",
+                    1,
+                    config["height_contour_interval"],
+                    "height contours",
+                ))
+    if product_id == "pressureMsl" and config.get("precip_contour_interval"):
+        precipitation = find_var(dataset, ("tp", "apcp", "precipitation"))
+        if precipitation is not None:
+            values = to_2d(precipitation, np)
+            if values.shape == (len(lat_values), len(lon_values)):
+                payloads.append(serialize_grid_payload(
+                    values,
+                    lat_values,
+                    lon_values,
+                    "precipitation",
+                    "native",
+                    .01,
+                    config["precip_contour_interval"],
+                    "precipitation contours",
+                ))
+    return payloads
 
 
 def extract_frame_data(dataset, product_id, np):
@@ -326,7 +400,10 @@ def extract_frame_data(dataset, product_id, np):
         longitude, _ = coordinate(dataset, ("longitude", "lon"))
         lat_values = np.asarray(latitude)
         lon_values = np.asarray(longitude)
-        fields = {"scalarGrid": scalar_grid_payload(dataset, product_id, np)}
+        fields = {
+            "scalarGrid": scalar_grid_payload(dataset, product_id, np),
+            "contourGrids": auxiliary_contour_payloads(dataset, product_id, np),
+        }
         u_wind = pressure_slice(find_var(dataset, ("u", "ugrd", "u_component_of_wind")), config["level"])
         v_wind = pressure_slice(find_var(dataset, ("v", "vgrd", "v_component_of_wind")), config["level"])
         if u_wind is not None and v_wind is not None and len(lat_values) > 2 and len(lon_values) > 2:
@@ -414,14 +491,17 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
         units = str(pressure.attrs.get("units", "")).lower()
         if "pa" in units or (finite_range(pressure_values, np) and finite_range(pressure_values, np)[1] > 2000):
             pressure_values = pressure_values / 100
-        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=18, cmap="viridis", alpha=.9, transform=data_crs)
+        # Use many color bands so the display does not look block-quantized at
+        # normal zoom. This improves visual continuity without changing the
+        # native grid or inventing additional observations.
+        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=101, cmap="viridis", alpha=.9, transform=data_crs)
         pressure_range = finite_range(pressure_values, np)
-        if pressure_range and pressure_range[1] > pressure_range[0]:
+        if include_map_context and pressure_range and pressure_range[1] > pressure_range[0]:
             ax.contour(lon_values, lat_values, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=data_crs)
         if precipitation is not None:
             precip_values = to_2d(precipitation, np)
             precip_range = finite_range(precip_values, np)
-            if precip_range and precip_range[1] > precip_range[0]:
+            if include_map_context and precip_range and precip_range[1] > precip_range[0]:
                 ax.contour(lon_values, lat_values, precip_values, levels=5, colors="#f2f5f7", linewidths=.7, transform=data_crs)
         del filled
     else:
@@ -438,18 +518,18 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             units = str(temperature.attrs.get("units", "")).lower()
             if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
                 values = (values - 273.15) * 9 / 5 + 32
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="coolwarm", alpha=.9, transform=data_crs)
+            ax.contourf(lon_values, lat_values, values, levels=101, cmap="coolwarm", alpha=.9, transform=data_crs)
         elif config["fill"] == "height":
             if height is None:
                 raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
             values = to_2d(height, np)
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="PuBuGn", alpha=.9, transform=data_crs)
+            ax.contourf(lon_values, lat_values, values, levels=101, cmap="PuBuGn", alpha=.9, transform=data_crs)
         elif config["fill"] == "humidity":
             humidity = pressure_slice(find_var(dataset, ("r", "rh", "relative_humidity")), config["level"])
             if humidity is None:
                 raise ValueError(f"The GRIB file does not contain relative humidity at {config['level']} hPa.")
             values = np.clip(to_2d(humidity, np), 0, 100)
-            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 21), cmap="BrBG", alpha=.9, transform=data_crs)
+            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 101), cmap="BrBG", alpha=.9, transform=data_crs)
         elif config["fill"] == "wind":
             if u_wind is None or v_wind is None:
                 raise ValueError(f"The GRIB file does not contain wind components at {config['level']} hPa.")
@@ -461,8 +541,8 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
                 values = values * 2.236936
             elif "kt" in units or "knot" in units:
                 values = values * 1.150779
-            ax.contourf(lon_values, lat_values, values, levels=21, cmap="magma", alpha=.9, transform=data_crs)
-        if height is not None:
+            ax.contourf(lon_values, lat_values, values, levels=101, cmap="magma", alpha=.9, transform=data_crs)
+        if include_map_context and height is not None:
             height_values = to_2d(height, np)
             height_range = finite_range(height_values, np)
             if height_range and height_range[1] > height_range[0]:
@@ -663,11 +743,15 @@ def main():
                             frame["data"] = f"{run_id}/{wind_filename}"
                             frame["dataKind"] = frame_data["kind"]
                         scalar_field_data = frame_data.get("fields", {}).get("scalarGrid")
-                        if scalar_field_data:
+                        contour_grid_data = frame_data.get("fields", {}).get("contourGrids", [])
+                        if scalar_field_data or contour_grid_data:
                             scalar_filename = f"{product_id}-f{hour:03d}-scalar.json"
                             atomic_write_json(staging_dir / scalar_filename, {
                                 **frame_data_base,
-                                "fields": {"scalarGrid": scalar_field_data},
+                                "fields": {
+                                    "scalarGrid": scalar_field_data,
+                                    "contourGrids": contour_grid_data,
+                                },
                             })
                             frame["scalarData"] = f"{run_id}/{scalar_filename}"
                             frame["scalarDataKind"] = frame_data["kind"]

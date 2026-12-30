@@ -24,7 +24,7 @@ The browser contract now loads `assets/model-products/manifest.json` when a
 reviewed schema-2 manifest is present. The run selector, valid-time strip,
 forecast-hour slider, playback, and product selection then operate on fixed
 GRIB2-derived frames. Each frame carries its valid time and geographic bounds;
-MapLibre displays it as a nearest-neighbor image overlay and keeps a small
+MapLibre displays it as a display-interpolated image overlay and keeps a small
 adjacent-frame browser cache. Scientific frames are rendered without baked
 Cartopy geography. The catalog publishes one WGS84
 `cartopy-boundaries.geojson` asset extracted from Cartopy/Natural Earth;
@@ -37,10 +37,18 @@ road underneath them without drawing the full secondary-road network. Live
 browser-rendered wind vectors also reduce their screen footprint and thin their
 density as the camera zooms in. Fixed artifacts now publish optional per-frame
 WGS84 JSON sidecars for sampled native-grid u/v values and a separate
-`scalarData` reference for the primary scalar grid used by each product.
+`scalarData` reference for the primary scalar grid used by each product. The
+scalar sidecar also carries contour metadata and optional auxiliary native
+grids, such as geopotential height on a temperature product. Model Lab turns
+those grids into WGS84 marching-squares line geometry and draws them in a
+separate zoom-aware MapLibre layer. The line geometry follows the published
+native grid; zooming changes only screen styling, not the underlying values.
 MapLibre draws the barbs as a separate overlay and
 recalculates their screen geometry during camera movement. The PNG therefore
-remains a scalar/contour field rather than locking the barbs to one zoom level.
+remains a scalar field rather than locking contours or barbs to one raster
+zoom level. The color fill uses MapLibre's linear display resampling to reduce
+block edges; this is a visual interpolation only, not data assimilation or
+invented spatial detail, and the native-grid resolution remains disclosed.
 If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected
@@ -73,7 +81,7 @@ Cartopy map context is retained by default so the scientific frame remains
 interpretable on its own; `--scientific-only` is available for a downstream
 viewer that supplies all geographic context itself.
 The output images preserve the model grid's structure; they do not claim
-additional resolution through artificial smoothing. Each sidecar uses a
+additional scientific resolution through artificial smoothing. Each sidecar uses a
 field-oriented schema: `fields.wind` contains sampled WGS84 u/v components,
 while the separate scalar sidecar's `fields.scalarGrid` contains native
 latitude/longitude arrays and quantized row-major values for the displayed

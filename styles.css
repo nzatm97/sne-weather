@@ -3464,6 +3464,15 @@ body.snez-pseudo-fullscreen {
   font-size: .68rem;
 }
 
+.map-legend__note {
+  display: block;
+  margin-top: .42rem;
+  color: #b3cad8;
+  font-family: var(--font-sans);
+  font-size: .68rem;
+  line-height: 1.25;
+}
+
 .timeline-heading {
   display: flex;
   align-items: end;

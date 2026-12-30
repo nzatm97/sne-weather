@@ -25,6 +25,8 @@ const ARTIFACT_SOURCE_ID = 'snezweather-model-artifact';
 const ARTIFACT_LAYER_ID = 'snezweather-model-artifact-layer';
 const ARTIFACT_WIND_SOURCE_ID = 'snezweather-model-artifact-wind';
 const ARTIFACT_WIND_LAYER_ID = 'snezweather-model-artifact-wind-layer';
+const ARTIFACT_CONTOUR_SOURCE_ID = 'snezweather-model-artifact-contours';
+const ARTIFACT_CONTOUR_LAYER_ID = 'snezweather-model-artifact-contours-layer';
 const MODEL_DOMAIN_FILL_SOURCE_ID = 'snezweather-model-domain-fill';
 const MODEL_DOMAIN_FILL_LAYER_ID = 'snezweather-model-domain-fill-layer';
 const MODEL_DOMAIN_MASK_SOURCE_ID = 'snezweather-model-domain-mask';
@@ -246,6 +248,111 @@ function interpolateScalarGrid(payload, latitude, longitude) {
   const top = values[0] + ((values[1] - values[0]) * column.fraction);
   const bottom = values[2] + ((values[3] - values[2]) * column.fraction);
   return top + ((bottom - top) * row.fraction);
+}
+
+function contourLevelRange(grid) {
+  const interval = Number(grid?.contourInterval);
+  if (!Number.isFinite(interval) || interval <= 0) return [];
+  const rows = Number(grid?.rows);
+  const columns = Number(grid?.columns);
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 2 || columns < 2) return [];
+  const values = [];
+  for (let index = 0; index < rows * columns; index += 1) {
+    const value = scalarGridValue(grid, index);
+    if (Number.isFinite(value)) values.push(value);
+  }
+  if (!values.length) return [];
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  const first = Math.ceil((minimum - 1e-9) / interval) * interval;
+  const last = Math.floor((maximum + 1e-9) / interval) * interval;
+  const levels = [];
+  for (let level = first; level <= last + (interval * .001) && levels.length < 160; level += interval) {
+    levels.push(Number(level.toFixed(6)));
+  }
+  return levels;
+}
+
+function contourIntersection(first, second, level) {
+  if (!Number.isFinite(first.value) || !Number.isFinite(second.value)) return null;
+  const crosses = (first.value < level && second.value >= level)
+    || (second.value < level && first.value >= level);
+  if (!crosses || first.value === second.value) return null;
+  const fraction = clamp((level - first.value) / (second.value - first.value), 0, 1);
+  return [
+    first.lon + ((second.lon - first.lon) * fraction),
+    first.lat + ((second.lat - first.lat) * fraction)
+  ];
+}
+
+function contourGridFeatures(grid) {
+  const rows = Number(grid?.rows);
+  const columns = Number(grid?.columns);
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 2 || columns < 2) return [];
+  if (!Array.isArray(grid.values) || grid.values.length < rows * columns) return [];
+  if (!Array.isArray(grid.latitudes) || grid.latitudes.length !== rows) return [];
+  if (!Array.isArray(grid.longitudes) || grid.longitudes.length !== columns) return [];
+  const levels = contourLevelRange(grid);
+  const features = [];
+  levels.forEach((level) => {
+    for (let row = 0; row < rows - 1; row += 1) {
+      const north = Number(grid.latitudes[row]);
+      const south = Number(grid.latitudes[row + 1]);
+      if (!Number.isFinite(north) || !Number.isFinite(south)) continue;
+      for (let column = 0; column < columns - 1; column += 1) {
+        const west = Number(grid.longitudes[column]);
+        const east = Number(grid.longitudes[column + 1]);
+        if (!Number.isFinite(west) || !Number.isFinite(east)) continue;
+        const corners = [
+          { value: scalarGridValue(grid, (row * columns) + column), lon: west, lat: north },
+          { value: scalarGridValue(grid, (row * columns) + column + 1), lon: east, lat: north },
+          { value: scalarGridValue(grid, ((row + 1) * columns) + column + 1), lon: east, lat: south },
+          { value: scalarGridValue(grid, ((row + 1) * columns) + column), lon: west, lat: south }
+        ];
+        const intersections = [
+          contourIntersection(corners[0], corners[1], level),
+          contourIntersection(corners[1], corners[2], level),
+          contourIntersection(corners[2], corners[3], level),
+          contourIntersection(corners[3], corners[0], level)
+        ].map((point, index) => point ? { point, index } : null).filter(Boolean);
+        if (intersections.length < 2) continue;
+        const pairs = intersections.length === 4
+          ? ((corners.reduce((sum, corner) => sum + (Number(corner.value) || 0), 0) / 4) >= level)
+            ? [[0, 1], [2, 3]]
+            : [[0, 3], [1, 2]]
+          : [[0, 1]];
+        pairs.forEach(([firstIndex, secondIndex]) => {
+          const first = intersections[firstIndex];
+          const second = intersections[secondIndex];
+          if (!first || !second) return;
+          features.push({
+            type: 'Feature',
+            properties: {
+              grid: grid.name || 'scalar',
+              label: grid.contourLabel || 'contour',
+              level,
+              unit: grid.unit || ''
+            },
+            geometry: { type: 'LineString', coordinates: [first.point, second.point] }
+          });
+        });
+      }
+    }
+  });
+  return features;
+}
+
+function contourFeatureCollection(payload, field) {
+  const scalar = payload?.fields?.scalarGrid;
+  const auxiliary = Array.isArray(payload?.fields?.contourGrids) ? payload.fields.contourGrids : [];
+  const grids = [scalar, ...auxiliary].filter((grid) => grid && Number.isFinite(Number(grid.contourInterval)));
+  if (scalar && !Number.isFinite(Number(scalar.contourInterval)) && field?.contourInterval) {
+    grids[0] = { ...scalar, contourInterval: field.contourInterval, contourLabel: `${field.label} contours` };
+  }
+  return {
+    type: 'FeatureCollection',
+    features: grids.flatMap((grid) => contourGridFeatures(grid))
+  };
 }
 
 function modelLabel(modelId) {
@@ -697,7 +804,7 @@ export function createModelViewer({
   legendUnitElement, legendLabelsElement, runLabelElement, validTimeElement,
   coverageElement, resolutionElement, runNoteElement, timelineScaleElement,
   timelineValueElement, hourInputElement, probeTitleElement, probeValueElement,
-  probeMetaElement, initialModel = 'ndfd', artifactManifest = null
+  probeMetaElement, contourNoteElement, initialModel = 'ndfd', artifactManifest = null
 }) {
   if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -737,16 +844,26 @@ export function createModelViewer({
   const artifactImageCache = new Map();
   const artifactWindCache = new Map();
   const artifactScalarCache = new Map();
+  const artifactContourCache = new Map();
   let artifactWindPayload = null;
   let artifactScalarPayload = null;
+  let artifactContourPayload = null;
   let artifactWindToken = 0;
   let artifactScalarToken = 0;
+  let artifactContourToken = 0;
   let artifactWindDrawQueued = false;
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
   function firstSymbolLayerId() {
     return map.getStyle()?.layers?.find((layer) => layer.type === 'symbol')?.id;
+  }
+
+  function artifactUrl(src) {
+    const url = resolveArtifactUrl(src, artifactManifest?.manifestUrl);
+    const version = artifactManifest?.generatedAt;
+    if (!url || !version) return url;
+    return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
   }
 
   function addLayerBelowLabels(layer) {
@@ -876,7 +993,7 @@ export function createModelViewer({
     }
     const asset = artifactManifest?.boundaryAsset;
     if (!asset) return;
-    const url = resolveArtifactUrl(asset, artifactManifest?.manifestUrl);
+    const url = artifactUrl(asset);
     map.addSource(MODEL_BOUNDARIES_SOURCE_ID, { type: 'geojson', data: url });
     const commonPaint = {
       'line-color': '#173047',
@@ -925,6 +1042,10 @@ export function createModelViewer({
     const labels = [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
     legendLabelsElement.innerHTML = labels.map((value) => `<span>${field.decimals ? Number(value).toFixed(field.decimals) : Math.round(value)}</span>`).join('');
     legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${field.colors.join(', ')})`;
+    const contourInterval = Number(field?.contourInterval);
+    if (contourNoteElement) contourNoteElement.textContent = Number.isFinite(contourInterval)
+      ? `Contours: ${contourInterval} ${field.unit}`
+      : 'Contours: native grid overlay';
     if (runLabelElement) runLabelElement.textContent = currentRun.issueLabel || currentRun.label;
     if (runNoteElement) runNoteElement.textContent = currentRun.note;
     if (coverageElement) coverageElement.textContent = currentRun.sourceMode === 'artifact'
@@ -1000,7 +1121,13 @@ export function createModelViewer({
     if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
     clearArtifactWindOverlay();
     artifactScalarToken += 1;
+    artifactContourToken += 1;
     artifactScalarPayload = null;
+    artifactContourPayload = null;
+    const contourSource = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
+    contourSource?.setData({ type: 'FeatureCollection', features: [] });
+    if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', 'none');
+    if (contourNoteElement) contourNoteElement.textContent = 'Contours: loading native grid';
     setLocationProbe(FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature, null, 'Loading the selected location value…');
     updateBoundaryVisibility();
     renderer.clear();
@@ -1117,9 +1244,69 @@ export function createModelViewer({
     if (map.getLayer(ARTIFACT_WIND_LAYER_ID)) map.setLayoutProperty(ARTIFACT_WIND_LAYER_ID, 'visibility', 'none');
   }
 
+  function emptyContourFeatureCollection() {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  function ensureArtifactContourLayer() {
+    if (!map.getSource(ARTIFACT_CONTOUR_SOURCE_ID)) {
+      map.addSource(ARTIFACT_CONTOUR_SOURCE_ID, { type: 'geojson', data: emptyContourFeatureCollection() });
+    }
+    if (!map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) {
+      addLayerBelowLabels({
+        id: ARTIFACT_CONTOUR_LAYER_ID,
+        type: 'line',
+        source: ARTIFACT_CONTOUR_SOURCE_ID,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': [
+            'match', ['get', 'grid'],
+            'geopotentialHeight', '#f2f5f7',
+            'precipitation', '#f2f5f7',
+            '#102337'
+          ],
+          'line-opacity': [
+            'match', ['get', 'grid'],
+            'geopotentialHeight', .72,
+            'precipitation', .78,
+            .76
+          ],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, .45, 5, .7, 8, 1, 10, 1.3, 12, 1.6]
+        }
+      });
+    }
+    const contextLayer = MODEL_BOUNDARY_LAYER_IDS.map((id) => map.getLayer(id) ? id : null).find(Boolean)
+      || MODEL_ROAD_LAYER_IDS.map((id) => map.getLayer(id) ? id : null).find(Boolean);
+    if (contextLayer) map.moveLayer(ARTIFACT_CONTOUR_LAYER_ID, contextLayer);
+  }
+
+  function updateArtifactContours(payload, field) {
+    ensureArtifactContourLayer();
+    const source = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
+    if (!source || !payload) return;
+    const cacheKey = payload;
+    let featureCollection = artifactContourCache.get(cacheKey);
+    if (!featureCollection) {
+      featureCollection = contourFeatureCollection(payload, field);
+      artifactContourCache.set(cacheKey, featureCollection);
+    }
+    artifactContourPayload = featureCollection;
+    source.setData(featureCollection);
+    if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) {
+      map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', featureCollection.features.length ? 'visible' : 'none');
+    }
+    const grids = [payload?.fields?.scalarGrid, ...(payload?.fields?.contourGrids || [])].filter(Boolean);
+    const intervals = grids
+      .map((grid) => `${grid.contourInterval} ${grid.unit || ''}`.trim())
+      .filter(Boolean);
+    if (contourNoteElement) contourNoteElement.textContent = intervals.length
+      ? `Contours: ${intervals.join(' · ')}`
+      : 'Contours: native grid overlay';
+  }
+
   async function loadArtifactWindData(frame) {
     const token = ++artifactWindToken;
-    const url = frame?.data ? resolveArtifactUrl(frame.data, artifactManifest?.manifestUrl) : null;
+    const url = frame?.data ? artifactUrl(frame.data) : null;
     if (!url) {
       artifactWindPayload = null;
       const source = map.getSource(ARTIFACT_WIND_SOURCE_ID);
@@ -1151,9 +1338,13 @@ export function createModelViewer({
 
   async function loadArtifactScalarData(frame, field) {
     const token = ++artifactScalarToken;
-    const url = frame?.scalarData ? resolveArtifactUrl(frame.scalarData, artifactManifest?.manifestUrl) : null;
+    const url = frame?.scalarData ? artifactUrl(frame.scalarData) : null;
     if (!url) {
       artifactScalarPayload = null;
+      const contourSource = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
+      contourSource?.setData(emptyContourFeatureCollection());
+      if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', 'none');
+      if (contourNoteElement) contourNoteElement.textContent = 'Contours: not published for this frame';
       setLocationProbe(field, null, `${field.label} · this frame does not publish a scalar grid`);
       return;
     }
@@ -1168,9 +1359,14 @@ export function createModelViewer({
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = payload;
       updateLocationProbeFromScalar(field);
+      updateArtifactContours(payload, field);
     } catch (error) {
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = null;
+      const contourSource = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
+      contourSource?.setData(emptyContourFeatureCollection());
+      if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', 'none');
+      if (contourNoteElement) contourNoteElement.textContent = 'Contours: native grid unavailable';
       setLocationProbe(field, null, `${field.label} · scalar grid unavailable`);
       console.warn('Optional model scalar grid unavailable:', error);
     }
@@ -1212,7 +1408,7 @@ export function createModelViewer({
     const selectedIndex = frames.findIndex((frame) => frame.forecastHour === selectedFrame.forecastHour);
     const adjacent = frames.slice(Math.max(0, selectedIndex - 1), selectedIndex + 2);
     adjacent.forEach((frame) => {
-      const url = resolveArtifactUrl(frame.src, artifactManifest?.manifestUrl);
+      const url = artifactUrl(frame.src);
       if (!url || artifactImageCache.has(url)) return;
       const image = new Image();
       image.decoding = 'async';
@@ -1238,7 +1434,7 @@ export function createModelViewer({
     const frame = nearestArtifactFrame(timeline.frames, currentHour);
     currentHour = frame.forecastHour;
     setTimeline(timeline.maxHour, timeline.step);
-    const url = resolveArtifactUrl(frame.src, artifactManifest?.manifestUrl);
+    const url = artifactUrl(frame.src);
     if (!url) {
       statusElement.textContent = 'The selected model artifact has no usable frame URL.';
       return;
@@ -1251,7 +1447,7 @@ export function createModelViewer({
         id: ARTIFACT_LAYER_ID,
         type: 'raster',
         source: ARTIFACT_SOURCE_ID,
-        paint: { 'raster-opacity': currentOpacity, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' }
+        paint: { 'raster-opacity': currentOpacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' }
       });
     } else {
       source.updateImage({ url, coordinates });
@@ -1264,6 +1460,7 @@ export function createModelViewer({
     ensureCartopyBoundaryLayers();
     ensureArtifactWindLayer();
     ensureMajorRoadLayers();
+    ensureArtifactContourLayer();
     moveRoadLayersAboveScientificField();
     await Promise.all([loadArtifactWindData(frame), loadArtifactScalarData(frame, field)]);
     setReadout(

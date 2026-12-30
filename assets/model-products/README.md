@@ -18,7 +18,10 @@ The generator writes:
   quantized native latitude/longitude arrays and values for the displayed
   product. Model Lab decodes this compact grid and bilinearly interpolates the
   value at the selected WGS84 location without downloading the wind overlay
-  payload again;
+  payload again. The sidecar also carries contour intervals and optional
+  auxiliary native grids; Model Lab converts those grids into WGS84
+  zoom-aware contour lines instead of baking coarse contour strokes into the
+  PNG;
 - `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
   and border asset drawn by MapLibre above the field and below place labels.
   This keeps the scientific raster and interactive geographic context in the
@@ -37,8 +40,10 @@ fallback. Future processing automation can replace this directory with the
 same manifest contract without requiring a Model Lab frontend rewrite.
 
 The repeatable pipeline uses scientific-only frames by default for Model Lab.
-Use `--with-map-context` only when a standalone PNG needs Cartopy geography
-baked into the image.
+In that mode, color fills use display-only linear raster resampling and
+contours are drawn from the native grid as a separate MapLibre overlay. This
+reduces block edges without changing the model values or claiming additional
+scientific resolution. Use `--with-map-context` only when a standalone PNG needs Cartopy geography and baked contours in the image.
 
 Before a catalog is reviewed for commit, run:
 
