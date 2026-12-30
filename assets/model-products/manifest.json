@@ -1,0 +1,290 @@
+{
+  "schema": 2,
+  "generatedAt": "2026-12-30T04:24:47.912095+00:00",
+  "modelId": "gfs",
+  "modelLabel": "GFS 0.25\u00b0",
+  "coverage": "Lower 48",
+  "bounds": [
+    -124.848974,
+    24.396308,
+    -66.885444,
+    49.384358
+  ],
+  "runs": [
+    {
+      "id": "gfs-2026-12-29-18-00z",
+      "modelId": "gfs",
+      "modelLabel": "GFS 0.25\u00b0",
+      "label": "2026-12-29 18:00Z",
+      "runLabel": "2026-12-29 18:00Z",
+      "cycle": "2026-12-29 18:00Z",
+      "issueTime": "2026-12-29T18:00:00+00:00",
+      "source": "Local NOAA/NCEP GRIB2 input",
+      "sourceFiles": [
+        "gfs.t18z.pgrb2.0p25.f000.grib2",
+        "gfs.t18z.pgrb2.0p25.f003.grib2",
+        "gfs.t18z.pgrb2.0p25.f006.grib2",
+        "gfs.t18z.pgrb2.0p25.f009.grib2",
+        "gfs.t18z.pgrb2.0p25.f012.grib2"
+      ],
+      "coverage": "Lower 48",
+      "resolution": "Native GRIB2 grid rendered to georeferenced frame",
+      "bounds": [
+        -124.848974,
+        24.396308,
+        -66.885444,
+        49.384358
+      ],
+      "products": [
+        {
+          "id": "temperature",
+          "title": "2-m temperature and surface wind",
+          "unit": "\u00b0F",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            }
+          ]
+        },
+        {
+          "id": "temperature850hPa",
+          "title": "850-hPa temperature, heights, and wind",
+          "unit": "\u00b0F",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            }
+          ]
+        },
+        {
+          "id": "height500hPa",
+          "title": "500-hPa geopotential height and wind",
+          "unit": "m",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/height500hPa-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/height500hPa-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/height500hPa-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/height500hPa-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/height500hPa-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pressureMsl",
+          "title": "Mean sea-level pressure and precipitation",
+          "unit": "hPa",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/pressureMsl-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/pressureMsl-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/pressureMsl-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/pressureMsl-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18-00z/pressureMsl-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

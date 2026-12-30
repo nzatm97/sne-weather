@@ -14,6 +14,8 @@ geographic bounds. When it is absent, the viewer continues to show the
 provider-managed live fallback. Do not put raw GRIB2 files, credentials, or
 temporary scientific downloads in this directory.
 
-The generated artifacts are intentionally not included in this source change:
-they must come from a locally reviewed GRIB2 input and should not be
-fabricated for a frontend test.
+The checked-in catalog is a reviewed local snapshot, not an automated feed. Its
+run metadata identifies the source cycle and geographic coverage so that the
+browser can distinguish a fixed scientific artifact from the live provider
+fallback. Future processing automation can replace this directory with the
+same manifest contract without requiring a Model Lab frontend rewrite.

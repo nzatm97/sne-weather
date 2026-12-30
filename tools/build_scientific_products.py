@@ -183,7 +183,13 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature):
     lat_values = np.asarray(latitude)
     lon_values = np.asarray(longitude)
     projection = ccrs.PlateCarree()
-    fig = plt.figure(figsize=(12, 7), facecolor="none")
+    # Match the output canvas to the geographic aspect ratio. MapLibre maps the
+    # full PNG to ``bbox``; a taller canvas would leave transparent bands above
+    # and below the plotted field and distort the apparent placement of data.
+    geographic_aspect = (MODEL_BOUNDS["north"] - MODEL_BOUNDS["south"]) / (
+        MODEL_BOUNDS["east"] - MODEL_BOUNDS["west"]
+    )
+    fig = plt.figure(figsize=(12, 12 * geographic_aspect), facecolor="none")
     ax = plt.axes(projection=projection)
     ax.set_facecolor("none")
     ax.set_extent([
