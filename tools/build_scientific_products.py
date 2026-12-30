@@ -92,6 +92,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model-id", default="", help="Stable model identifier used by the browser, e.g. gfs")
     parser.add_argument("--model-label", default="", help="Human-readable model label, e.g. GFS")
     parser.add_argument("--cycle", default="", help="Model cycle label, e.g. 2026-12-29 12Z")
+    parser.add_argument(
+        "--scientific-only",
+        action="store_true",
+        help="Omit Cartopy coastlines, states, and borders; the default keeps the scientific map context in each frame",
+    )
     return parser.parse_args()
 
 
@@ -191,7 +196,7 @@ def finite_range(values, np):
     return float(np.nanmin(finite)), float(np.nanmax(finite))
 
 
-def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature):
+def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, include_map_context=False):
     config = PRODUCTS[product_id]
     latitude, _ = coordinate(dataset, ("latitude", "lat"))
     longitude, _ = coordinate(dataset, ("longitude", "lon"))
@@ -211,7 +216,8 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature):
         MODEL_BOUNDS["west"], MODEL_BOUNDS["east"],
         MODEL_BOUNDS["south"], MODEL_BOUNDS["north"],
     ], crs=projection)
-    add_map_context(ax, cfeature)
+    if include_map_context:
+        add_map_context(ax, cfeature)
 
     if product_id == "pressureMsl":
         pressure = find_var(dataset, ("prmsl", "mslet", "pressure_msl", "mslma"))
@@ -448,7 +454,10 @@ def main():
                 for product_id, config in PRODUCTS.items():
                     filename = f"{product_id}-f{hour:03d}.png"
                     output_path = staging_dir / filename
-                    render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
+                    render_product(
+                        dataset, product_id, output_path, plt, np, ccrs, cfeature,
+                        include_map_context=not args.scientific_only,
+                    )
                     product_frames[product_id].append({
                         "forecastHour": hour,
                         "validTime": valid,
@@ -485,6 +494,9 @@ def main():
         "sourceFiles": [path.name for path in files],
         "coverage": "Lower 48",
         "resolution": "Native GRIB2 grid rendered to georeferenced frame",
+        "crs": "EPSG:4326",
+        "projection": "PlateCarree",
+        "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "products": products,
     }
@@ -504,6 +516,9 @@ def main():
         "modelLabel": model_label,
         "coverage": "Lower 48",
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+        "crs": "EPSG:4326",
+        "projection": "PlateCarree",
+        "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }
     atomic_write_json(manifest_path, manifest)

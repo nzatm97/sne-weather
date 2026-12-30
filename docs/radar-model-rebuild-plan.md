@@ -47,6 +47,7 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 - Model Lab now uses the same locally vendored MapLibre map shell as Radar. Its live field values remain an explicit Open-Meteo/browser pathway until a reviewed GRIB2-backed product is available.
 - Model Lab now defaults to a Lower 48 coverage preset and exposes a run/valid-time strip, forecast-hour slider, quick time jumps, and playback. “Latest available” remains explicitly provider-managed when no reviewed fixed-cycle manifest is published; no cycle timestamp is fabricated in the browser.
 - The local model artifact phase is now repeatable end to end. `tools/run_model_pipeline.py` accepts approved local GRIB2 input or retrieves a bounded public NOAA/NCEP GFS subset, stages the existing catalog, renders schema-2 frames, validates the result, and atomically promotes the catalog only after validation. Model Lab consumes that manifest when present and keeps its live-provider fallback when no reviewed artifact has been published. Generated scientific output is intentionally not included in source control without a reviewed local input.
+- Model Lab reviewed frames retain their Cartopy coastline/state/border context. The MapLibre basemap now contributes labels while its competing line/fill geometry is hidden inside the model domain, preventing apparent offsets between two boundary datasets. Future `--scientific-only` frames remain supported when a downstream renderer supplies the full geography.
 
 ## Data and hosting constraints
 

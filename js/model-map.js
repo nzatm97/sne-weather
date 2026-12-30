@@ -23,6 +23,11 @@ const NDFD_SOURCE_ID = 'snezweather-ndfd-temperature';
 const NDFD_LAYER_ID = 'snezweather-ndfd-temperature-layer';
 const ARTIFACT_SOURCE_ID = 'snezweather-model-artifact';
 const ARTIFACT_LAYER_ID = 'snezweather-model-artifact-layer';
+const MODEL_DOMAIN_FILL_SOURCE_ID = 'snezweather-model-domain-fill';
+const MODEL_DOMAIN_FILL_LAYER_ID = 'snezweather-model-domain-fill-layer';
+const MODEL_DOMAIN_MASK_SOURCE_ID = 'snezweather-model-domain-mask';
+const MODEL_DOMAIN_MASK_LAYER_ID = 'snezweather-model-domain-mask-layer';
+const MODEL_BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const modelFieldCache = new Map();
 let gridRequestTail = Promise.resolve();
 let nextGridRequestAt = 0;
@@ -62,8 +67,8 @@ function currentLocationRegion(location = selectedLocation()) {
   };
 }
 
-function getRegion(regionId = 'lower48') {
-  if (regionId === 'current-location') return currentLocationRegion();
+function getRegion(regionId = 'lower48', location = selectedLocation()) {
+  if (regionId === 'current-location') return currentLocationRegion(location);
   return REGIONS[regionId] || REGIONS.lower48;
 }
 
@@ -180,9 +185,9 @@ function modelLabel(modelId) {
   return SUPPORTED_MAP_MODELS.find((model) => model.id === modelId)?.label || modelId;
 }
 
-function createGrid(regionId) {
+function createGrid(regionId, location = selectedLocation()) {
   const constrainedRegion = regionId === 'current-location' || REGIONS[regionId] ? regionId : 'lower48';
-  const region = getRegion(constrainedRegion);
+  const region = getRegion(constrainedRegion, location);
   const [[south, west], [north, east]] = region.bounds;
   const rows = Math.round((north - south) / region.gridStep) + 1;
   const columns = Math.round((east - west) / region.gridStep) + 1;
@@ -220,6 +225,18 @@ function imageCoordinates(bounds) {
   return [[west, north], [east, north], [east, south], [west, south]];
 }
 
+function domainFillData(bounds) {
+  const [[south, west], [north, east]] = bounds;
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[[west, south], [west, north], [east, north], [east, south], [west, south]]]
+    }
+  };
+}
+
 function domainMaskData(bounds) {
   const [[south, west], [north, east]] = bounds;
   const outer = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
@@ -229,48 +246,6 @@ function domainMaskData(bounds) {
     type: 'Feature',
     properties: {},
     geometry: { type: 'Polygon', coordinates: [outer, inner] }
-  };
-}
-
-function mapStyle() {
-  return {
-    version: 8,
-    sources: {
-      osm: {
-        type: 'raster',
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      },
-      'snezweather-model-domain-mask': {
-        type: 'geojson',
-        data: domainMaskData(REGIONS.lower48.bounds)
-      }
-    },
-    layers: [
-      {
-        id: 'snezweather-model-basemap',
-        type: 'raster',
-        source: 'osm',
-        paint: {
-          'raster-saturation': -0.72,
-          'raster-brightness-min': 0.04,
-          'raster-brightness-max': 0.72,
-          'raster-contrast': 0.08,
-          'raster-fade-duration': 0
-        }
-      },
-      {
-        id: 'snezweather-model-domain-mask',
-        type: 'fill',
-        source: 'snezweather-model-domain-mask',
-        paint: {
-          'fill-color': '#101c2b',
-          'fill-opacity': 0.82
-        }
-      }
-    ]
   };
 }
 
@@ -367,7 +342,8 @@ function queueGridRequest(url, signal) {
 }
 
 function fieldCacheKey(model, field, grid) {
-  return `${model.id}|${field.label}|${grid.regionId}|${grid.rows}x${grid.columns}`;
+  const boundsKey = grid.region.bounds.flat().map((value) => Number(value).toFixed(4)).join(',');
+  return `${model.id}|${field.label}|${grid.regionId}|${boundsKey}|${grid.rows}x${grid.columns}`;
 }
 
 function getCachedModelField(key) {
@@ -656,7 +632,10 @@ export function createModelViewer({
 
   const map = new MapLibreMap({
     container: mapElement,
-    style: mapStyle(),
+    // Use the same labeled vector basemap as Radar. Scientific frames are
+    // inserted below its symbols so roads, cities, coastlines, and state
+    // labels remain readable and are not duplicated by the field image.
+    style: MODEL_BASEMAP_STYLE,
     center: [-96, 38],
     zoom: 3.65,
     minZoom: 3,
@@ -670,6 +649,7 @@ export function createModelViewer({
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   const renderer = new ScientificCanvasRenderer(map);
   let marker = null;
+  let viewerLocation = selectedLocation();
   let currentHour = 0;
   let currentRegion = 'current-location';
   let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
@@ -684,17 +664,63 @@ export function createModelViewer({
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
+  function firstSymbolLayerId() {
+    return map.getStyle()?.layers?.find((layer) => layer.type === 'symbol')?.id;
+  }
+
+  function addLayerBelowLabels(layer) {
+    const beforeId = firstSymbolLayerId();
+    map.addLayer(layer, beforeId);
+  }
+
+  function hideCompetingBasemapGeometry() {
+    const geometryTypes = new Set(['fill', 'fill-extrusion', 'heatmap', 'hillshade', 'line', 'raster']);
+    map.getStyle()?.layers?.forEach((layer) => {
+      if (!geometryTypes.has(layer.type)) return;
+      map.setLayoutProperty(layer.id, 'visibility', 'none');
+    });
+  }
+
+  function ensureModelDomainLayers(bounds = REGIONS.lower48.bounds) {
+    if (!map.getSource(MODEL_DOMAIN_FILL_SOURCE_ID)) {
+      map.addSource(MODEL_DOMAIN_FILL_SOURCE_ID, {
+        type: 'geojson',
+        data: domainFillData(bounds)
+      });
+      addLayerBelowLabels({
+        id: MODEL_DOMAIN_FILL_LAYER_ID,
+        type: 'fill',
+        source: MODEL_DOMAIN_FILL_SOURCE_ID,
+        paint: { 'fill-color': '#101c2b', 'fill-opacity': 1 }
+      });
+    }
+    if (!map.getSource(MODEL_DOMAIN_MASK_SOURCE_ID)) {
+      map.addSource(MODEL_DOMAIN_MASK_SOURCE_ID, {
+        type: 'geojson',
+        data: domainMaskData(bounds)
+      });
+      addLayerBelowLabels({
+        id: MODEL_DOMAIN_MASK_LAYER_ID,
+        type: 'fill',
+        source: MODEL_DOMAIN_MASK_SOURCE_ID,
+        paint: { 'fill-color': '#101c2b', 'fill-opacity': .82 }
+      });
+    }
+  }
+
   function currentDomainBounds() {
     if (currentRun?.sourceMode === 'artifact' && Array.isArray(currentRun.bounds)) {
       const [west, south, east, north] = currentRun.bounds.map(Number);
       return [[south, west], [north, east]];
     }
-    return getRegion(currentRegion).bounds;
+    return getRegion(currentRegion, viewerLocation).bounds;
   }
 
   function updateDomainMask() {
-    const source = map.getSource('snezweather-model-domain-mask');
-    if (source) source.setData(domainMaskData(currentDomainBounds()));
+    const bounds = currentDomainBounds();
+    ensureModelDomainLayers(bounds);
+    map.getSource(MODEL_DOMAIN_FILL_SOURCE_ID)?.setData(domainFillData(bounds));
+    map.getSource(MODEL_DOMAIN_MASK_SOURCE_ID)?.setData(domainMaskData(bounds));
   }
 
   function updateTitle() {
@@ -709,17 +735,17 @@ export function createModelViewer({
     if (runNoteElement) runNoteElement.textContent = currentRun.note;
     if (coverageElement) coverageElement.textContent = currentRun.sourceMode === 'artifact'
       ? (currentRun.coverage || 'Lower 48')
-      : getRegion(currentRegion).label;
+      : getRegion(currentRegion, viewerLocation).label;
     if (resolutionElement) resolutionElement.textContent = currentRun.sourceMode === 'artifact'
       ? (currentRun.resolution || 'Native GRIB2 grid')
-      : `${getRegion(currentRegion).gridStep}° browser field`;
+      : `${getRegion(currentRegion, viewerLocation).gridStep}° browser field`;
     if (sourceNoteElement) {
       if (currentRun.sourceMode === 'artifact') {
         sourceNoteElement.textContent = `Source: ${currentRun.source || 'Local reviewed model artifact'}. This fixed-cycle frame was generated from a local GRIB2 pipeline and is displayed at its published geographic extent.`;
       } else if (currentModel === 'ndfd') {
         sourceNoteElement.innerHTML = 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. This official raster path is available for 2 m temperature; the NDFD service does not expose a fixed cycle manifest to this browser viewer.';
       } else {
-        sourceNoteElement.innerHTML = `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${getRegion(currentRegion).gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
+        sourceNoteElement.innerHTML = `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${getRegion(currentRegion, viewerLocation).gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
       }
     }
     mapElement.classList.remove('model-map--sampled-grid');
@@ -808,7 +834,7 @@ export function createModelViewer({
     const source = map.getSource(ARTIFACT_SOURCE_ID);
     if (!source) {
       map.addSource(ARTIFACT_SOURCE_ID, { type: 'image', url, coordinates });
-      map.addLayer({
+      addLayerBelowLabels({
         id: ARTIFACT_LAYER_ID,
         type: 'raster',
         source: ARTIFACT_SOURCE_ID,
@@ -873,7 +899,10 @@ export function createModelViewer({
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     const model = SUPPORTED_MAP_MODELS.find((item) => item.id === currentModel);
     if (!model?.apiModel) return updateNdfd(currentHour);
-    const dataKey = `${currentModel}|${currentProduct}|${currentRegion}`;
+    const locationKey = currentRegion === 'current-location'
+      ? `${Number(viewerLocation.lat).toFixed(4)},${Number(viewerLocation.lon).toFixed(4)}`
+      : '';
+    const dataKey = `${currentModel}|${currentProduct}|${currentRegion}|${locationKey}`;
     if (fieldData && fieldDataKey === dataKey) {
       renderModelField(fieldData.grid, fieldData.locations, field, model, currentHour);
       return;
@@ -882,7 +911,7 @@ export function createModelViewer({
     activeRequestController?.abort();
     const controller = new AbortController();
     activeRequestController = controller;
-    const grid = createGrid(currentRegion);
+    const grid = createGrid(currentRegion, viewerLocation);
     const cacheKey = fieldCacheKey(model, field, grid);
     const cached = getCachedModelField(cacheKey);
     if (grid.regionId !== currentRegion) map.fitBounds(mapBounds(grid.region.bounds), { padding: 20, duration: 0 });
@@ -936,13 +965,15 @@ export function createModelViewer({
   }
 
   map.on('load', () => {
-    map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+    hideCompetingBasemapGeometry();
+    ensureModelDomainLayers(currentDomainBounds());
+    map.fitBounds(mapBounds(getRegion(currentRegion, viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
     // Keep the Lower 48 as the minimum camera extent. The initial camera is
     // location-focused, but users can zoom back out to the full model domain.
     map.setMinZoom(3);
     updateDomainMask();
     resolveMapReady(map);
-    updateMarker();
+    updateMarker(viewerLocation);
     updateTitle();
     updateField();
   });
@@ -957,13 +988,27 @@ export function createModelViewer({
   return {
     setHour(hour) { updateField(hour); },
     setLocation(location) {
-      updateMarker(location);
+      const latitude = Number(location?.lat);
+      const longitude = Number(location?.lon);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      viewerLocation = { ...viewerLocation, ...location, lat: latitude, lon: longitude };
+      updateMarker(viewerLocation);
+      const locationChanged = currentRegion === 'current-location';
+      if (locationChanged) {
+        fieldData = null;
+        fieldDataKey = '';
+        activeRequestController?.abort();
+        activeRequestController = null;
+      }
       if (currentRegion === 'current-location') {
-        map.fitBounds(mapBounds(currentLocationRegion(location).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+        map.fitBounds(mapBounds(currentLocationRegion(viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
       } else {
-        map.setCenter([Number(location.lon), Number(location.lat)]);
+        map.setCenter([longitude, latitude]);
         map.setZoom(Math.max(map.getZoom(), 6));
       }
+      if (map.isStyleLoaded?.()) updateDomainMask();
+      updateTitle();
+      if (locationChanged && currentRun.sourceMode !== 'artifact') updateField(currentHour);
     },
     setModel(modelId) {
       if (!SUPPORTED_MAP_MODELS.some((model) => model.id === modelId)) return;
@@ -971,7 +1016,7 @@ export function createModelViewer({
       currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
       fieldData = null;
       updateDomainMask();
-      map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+      map.fitBounds(mapBounds(getRegion(currentRegion, viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
       updateField(currentHour);
       return currentRun.id;
     },
@@ -984,7 +1029,7 @@ export function createModelViewer({
     setRegion(regionId) {
       currentRegion = regionId === 'current-location' || REGIONS[regionId] ? regionId : 'lower48';
       updateDomainMask();
-      map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+      map.fitBounds(mapBounds(getRegion(currentRegion, viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
       if (currentRun.sourceMode !== 'artifact') fieldData = null;
       updateField(currentHour);
     },

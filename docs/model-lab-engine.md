@@ -11,6 +11,13 @@ The live browser path is an operational model-field visualization, but it is not
 
 The grid loader intentionally trades a little spatial density for reliability in a public browser. The default Lower 48 overview uses a 1.5° browser field, the Northeast preset uses 0.75°, and Southern New England uses 0.5°. This makes the national view useful without firing a large burst of public requests; regional presets provide denser samples when the user wants local detail. A new model or product selection cancels the prior load, and completed fields are cached in memory for fifteen minutes. MapLibre is the interaction/rendering shell, not a claim that the current browser path is already a GRIB2 tile backend.
 
+The Current location preset is centered on the selected latitude/longitude and its
+cache key includes those coordinates. Changing locations invalidates the old
+location-centered grid and requests a new one, so a Hartford selection cannot
+silently reuse a field fetched for another location. Fixed-cycle artifacts are
+different: their full published Lower-48 field remains georeferenced to its
+manifest bounds while the camera and location marker follow the selected place.
+
 The model-run/time-centric interface exposes a provider-managed latest run, an explicit valid time, forecast-hour slider, quick time jumps, and continuous playback through the loaded field. It deliberately does not fabricate a cycle timestamp: Open-Meteo's browser response is a live model adapter rather than a fixed raw-run artifact. A published reviewed manifest adds fixed-cycle options to the same selector.
 
 The browser contract now loads `assets/model-products/manifest.json` when a
@@ -18,7 +25,11 @@ reviewed schema-2 manifest is present. The run selector, valid-time strip,
 forecast-hour slider, playback, and product selection then operate on fixed
 GRIB2-derived frames. Each frame carries its valid time and geographic bounds;
 MapLibre displays it as a nearest-neighbor image overlay and keeps a small
-adjacent-frame browser cache. If no manifest is published, the same controls
+adjacent-frame browser cache. Reviewed frames retain the Cartopy coastline,
+state, and border context from the scientific renderer. The Model Lab uses the
+interactive basemap only for place labels and suppresses competing line/fill
+geometry beneath the model domain, preventing a second boundary dataset from
+creating apparent offsets. If no manifest is published, the same controls
 continue through the explicit provider-managed live adapter. The browser does
 not invent a cycle timestamp or silently substitute live values for a selected
 fixed run that lacks the requested product.
@@ -39,7 +50,12 @@ data to the Lower 48 and renders transparent, fixed-extent frames for:
 
 The script writes a schema-2 manifest plus PNG frames under a run-specific
 directory. Each run is rendered in a temporary directory and promoted only
-after all requested products finish; the manifest is replaced atomically.
+after all requested products finish; the manifest is replaced atomically. The
+manifest declares `EPSG:4326` / Plate Carrée coordinates, and each frame's
+bounding box is used directly for the MapLibre image corners.
+Cartopy map context is retained by default so the scientific frame remains
+interpretable on its own; `--scientific-only` is available for a downstream
+viewer that supplies all geographic context itself.
 The output images preserve the model grid's structure; they do not claim
 additional resolution through artificial smoothing. It does not fetch, upload,
 publish, or alter production files. It is intentionally separate from the
