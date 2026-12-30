@@ -26,11 +26,13 @@ export const CONFIG = {
       radarWms: 'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows',
       radarQuery: 'https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity_time/ImageServer/query',
       nwsPoint: 'https://api.weather.gov/points',
+      nwsObservations: 'https://api.weather.gov/stations',
       nwsAlertsActive: 'https://api.weather.gov/alerts/active'
     },
     cacheTtlMs: {
       geocode: 1000 * 60 * 30,
       forecast: 1000 * 60 * 15,
+      currentObservation: 1000 * 60 * 10,
       alerts: 1000 * 60 * 5,
       radar: 1000 * 60 * 4
     }

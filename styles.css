@@ -653,7 +653,8 @@ select,
   font-weight: 600;
 }
 
-.alert-zoom-btn {
+.alert-zoom-btn,
+.alert-radar-link {
   margin-top: 0.45rem;
   min-height: 36px;
 }
@@ -1697,6 +1698,39 @@ body {
   background: #1b3a55 !important;
 }
 
+.radar-launch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.15rem 1.25rem;
+  background: #172f46 !important;
+}
+
+.radar-launch-card__copy {
+  min-width: 0;
+}
+
+.radar-launch-card h2 {
+  margin-top: .25rem;
+  font-size: 1.15rem;
+}
+
+.radar-launch-card p:not(.eyebrow) {
+  max-width: 700px;
+  margin: .4rem 0 0;
+  color: #c9e2ef;
+}
+
+.radar-launch-card .btn,
+.alert-radar-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .weather-story h2 {
   margin-top: .35rem;
   font-size: clamp(1.15rem, 2vw, 1.45rem);
@@ -2474,6 +2508,15 @@ body {
 
   .current-temperature {
     font-size: 3.25rem;
+  }
+
+  .radar-launch-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .radar-launch-card .btn {
+    width: 100%;
   }
 
   .section-head,

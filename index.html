@@ -4,12 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Forecast · SnezWeather</title>
-    <meta name="description" content="SnezWeather forecast dashboard with official alerts, radar, model context, and Southern New England environmental insight." />
+    <meta name="description" content="SnezWeather forecast dashboard with current observations, official alerts, model context, and Southern New England environmental insight." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/vendor/leaflet.css" />
-    <link rel="stylesheet" href="styles.css?v=20261229-science-1" />
+    <link rel="stylesheet" href="styles.css?v=20261229-forecast-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -89,7 +88,7 @@
                   <p id="currentConditionsTitle" class="eyebrow">Current weather</p>
                     <div id="tempNow" class="current-temperature">--</div>
                     <div id="summaryNow" class="current-summary">--</div>
-                    <p id="currentUpdated" class="muted current-updated">Open-Meteo current conditions · updating…</p>
+                    <p id="currentUpdated" class="muted current-updated">NOAA/NWS observation · updating…</p>
                   </div>
                 </div>
                 <div class="current-metrics">
@@ -106,38 +105,13 @@
                 <div id="weatherStoryWindow" class="story-window" hidden></div>
               </section>
 
-              <section id="radar" class="radar-workspace card" aria-labelledby="radarTitle">
-                <div class="section-head section-head--workspace">
-                  <div>
-                    <p class="eyebrow">Radar &amp; alerts</p>
-                    <h2 id="radarTitle">Live Radar</h2>
-                  </div>
-                  <div class="layer-controls">
-                    <label><input id="layerRadar" type="checkbox" checked /> Radar</label>
-                    <label><input id="alertsToggle" type="checkbox" checked /> Alerts</label>
-                  </div>
+              <section class="radar-launch-card card" aria-labelledby="radarLaunchTitle">
+                <div class="radar-launch-card__copy">
+                  <p class="eyebrow">Radar workspace</p>
+                  <h2 id="radarLaunchTitle">Open the full Lower 48 radar viewer</h2>
+                  <p>Radar now has one dedicated MapLibre workspace with the current MRMS frame, timeline playback, zoom controls, and reflectivity legend.</p>
                 </div>
-                <div id="map" class="map"></div>
-                <div class="radar-toolbar">
-                  <div class="radar-controls">
-                    <div class="inline-controls">
-                      <button id="radarPrevBtn" class="btn btn-ghost" type="button" aria-label="Previous radar frame">Prev</button>
-                      <button id="radarPlayBtn" class="btn" type="button">Play</button>
-                      <button id="radarNextBtn" class="btn btn-ghost" type="button" aria-label="Next radar frame">Next</button>
-                      <button id="radarLatestBtn" class="btn btn-secondary" type="button">Latest</button>
-                    </div>
-                    <input id="radarFrameRange" type="range" min="0" max="0" value="0" aria-label="Radar timeline" />
-                    <div class="inline-controls radar-options">
-                      <label for="radarSpeed">Speed</label>
-                      <select id="radarSpeed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
-                      <label for="radarOpacity">Opacity</label>
-                      <input id="radarOpacity" type="range" min="0.2" max="1" value="0.72" step="0.05" aria-label="Radar opacity" />
-                      <span id="radarTimestamp" class="muted value-mono">--:--</span>
-                    </div>
-                    <span id="radarLoadState" class="muted">Loading radar…</span>
-                  </div>
-                  <div class="legend"><span class="legend-label">Reflectivity</span><div class="legend-bar"></div><div class="legend-scale"><span>Light</span><span>Moderate</span><span>Heavy</span></div></div>
-                </div>
+                <a class="btn btn-secondary" href="radar.html">Open radar viewer</a>
               </section>
 
               <section class="daily-section" aria-labelledby="dailyTitle">
@@ -199,9 +173,8 @@
       <p class="muted detail-source-note">Values are shown only when supplied by the selected forecast source.</p>
     </dialog>
 
-    <script src="assets/vendor/leaflet.js"></script>
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261225-snezweather-5"></script>
-    <script type="module" src="js/main.js?v=20261229-science-2"></script>
+    <script type="module" src="js/main.js?v=20261229-forecast-1"></script>
   </body>
 </html>

@@ -9,6 +9,56 @@ async function fetchJson(url, options = {}) {
   return response.json();
 }
 
+function celsiusToFahrenheit(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? (number * 9) / 5 + 32 : null;
+}
+
+function metersToMiles(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number / 1609.344 : null;
+}
+
+function windSpeedToMph(measurement) {
+  const value = Number(measurement?.value);
+  if (!Number.isFinite(value)) return null;
+  const unit = String(measurement?.unitCode || measurement?.uom || '').toLowerCase();
+  if (unit.includes('km_h') || unit.includes('kmh')) return value * 0.621371;
+  if (unit.includes('m_s') || unit.includes('m/s')) return value * 2.23694;
+  if (unit.includes('knot') || unit === 'kn') return value * 1.15078;
+  return value;
+}
+
+function cardinalDirection(degrees) {
+  const value = Number(degrees);
+  if (!Number.isFinite(value)) return '';
+  const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return directions[Math.round(((value % 360) + 360) % 360 / 45) % directions.length];
+}
+
+function normalizeObservation(observation, station) {
+  const properties = observation?.properties || {};
+  const stationProperties = station?.properties || {};
+  const temperatureC = properties.temperature?.value;
+  const heatIndexF = celsiusToFahrenheit(properties.heatIndex?.value);
+  const windChillF = celsiusToFahrenheit(properties.windChill?.value);
+
+  return {
+    sourceLabel: 'NOAA / NWS observation',
+    stationName: stationProperties.name || stationProperties.stationIdentifier || 'Nearby NWS station',
+    stationId: stationProperties.stationIdentifier || '',
+    timestamp: properties.timestamp || null,
+    temperatureF: celsiusToFahrenheit(temperatureC),
+    apparentF: heatIndexF ?? windChillF,
+    windSpeedMph: windSpeedToMph(properties.windSpeed),
+    windDirection: cardinalDirection(properties.windDirection?.value),
+    textDescription: properties.textDescription || '',
+    iconUrl: properties.icon || '',
+    visibilityMiles: metersToMiles(properties.visibility?.value),
+    humidity: Number.isFinite(Number(properties.relativeHumidity?.value)) ? Number(properties.relativeHumidity.value) : null
+  };
+}
+
 export async function geocodePlaces(query) {
   const normalized = query.trim().toLowerCase();
   if (normalized.length < 2) return [];
@@ -59,6 +109,37 @@ export async function forecastForLocation(lat, lon) {
   const data = await fetchJson(`${CONFIG.endpoints.forecast}?${params.toString()}`);
   setCached('forecast', key, data);
   return data;
+}
+
+export async function nwsCurrentObservationByPoint(lat, lon) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const cached = getCached('current-observation', key, CONFIG.cacheTtlMs.currentObservation);
+  if (cached) return cached;
+
+  try {
+    const pointData = await fetchJson(`${CONFIG.endpoints.nwsPoint}/${lat},${lon}`, {
+      headers: { Accept: 'application/geo+json' }
+    });
+    const stationsUrl = pointData.properties?.observationStations;
+    if (!stationsUrl) return null;
+
+    const stationsData = await fetchJson(stationsUrl, {
+      headers: { Accept: 'application/geo+json' }
+    });
+    const station = stationsData.features?.[0];
+    const stationId = station?.properties?.stationIdentifier;
+    if (!stationId) return null;
+
+    const observation = await fetchJson(`${CONFIG.endpoints.nwsObservations}/${encodeURIComponent(stationId)}/observations/latest`, {
+      headers: { Accept: 'application/geo+json' }
+    });
+    const normalized = normalizeObservation(observation, station);
+    setCached('current-observation', key, normalized);
+    return normalized;
+  } catch (error) {
+    console.warn('[current-observation] NWS observation unavailable; using Open-Meteo fallback.', error);
+    return null;
+  }
 }
 
 export async function nwsAlertsByPoint(lat, lon) {

@@ -21,12 +21,13 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
   - `timeformat=unixtime`
   - Fahrenheit, mph, inch units
 
-### Additional weather feed used by the shared dashboard
-- Provider: Open-Meteo (current conditions + meteogram chart)
-- Endpoint: `https://api.open-meteo.com/v1/forecast`
-- Used for:
-  - Current conditions panel
-  - Meteogram plotting data
+### Current conditions and meteogram feed used by the shared dashboard
+- Current conditions: nearest available NOAA/NWS observation station discovered through `https://api.weather.gov/points/{lat},{lon}` and its `properties.observationStations` collection.
+- Observation endpoint: `https://api.weather.gov/stations/{stationId}/observations/latest`
+- Current-card fallback: Open-Meteo's `current` object when the NWS station lookup or observation is unavailable.
+- Meteogram plotting data: Open-Meteo `https://api.open-meteo.com/v1/forecast`
+
+The current card labels the station and observation timestamp when the NWS path succeeds. The forecast-source selector controls the hourly/daily forecast panels; it does not silently change the current observation source.
 
 ## Units
 
@@ -105,7 +106,7 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 
 - Forecast and Model Lab data are browser requests to public provider endpoints. A restrictive Content Security Policy, ad blocker, or provider outage can prevent a source from loading; the interface reports that state.
 - Radar uses NOAA/NWS MRMS and the watershed page uses the existing ArcGIS SDK and FeatureServer services. These are external data dependencies and require network access in the deployed browser.
-- Leaflet, MapLibre GL JS, and Chart.js are served from `assets/vendor/` instead of third-party script CDNs, so the forecast map, radar, Model Lab map, meteogram, and comparison chart do not depend on third-party JavaScript execution at page load.
+- MapLibre GL JS and Chart.js are served from `assets/vendor/` instead of third-party script CDNs, so the dedicated radar, Model Lab map, meteogram, and comparison chart do not depend on third-party JavaScript execution at page load. Legacy Leaflet assets remain in the repository but are no longer loaded by the Forecast page.
 - Open-Meteo's free endpoint is non-commercial under its current terms; if SnezWeather becomes an advertising or paid product, the model API licensing and endpoint choice must be reviewed before continued public use.
 - Local verification from the previous iteration confirmed the existing six live point-comparison providers, selectable spatial model layers, product switching, mobile/desktop layout behavior, radar frame loading, and watershed ArcGIS layer/label connection. The SnezWeather 4.0 radar rebuild remains subject to the local verification pass described in the handoff report.
 - The current redesign remains dark-first; a separate light theme switch was not added in this iteration.
