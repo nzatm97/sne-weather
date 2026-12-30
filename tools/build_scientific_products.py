@@ -111,6 +111,20 @@ PRODUCTS = {
 FRAME_DATA_SCHEMA = 1
 WIND_VECTOR_STRIDE_LIMIT = 22
 
+# Keep raster colors comparable across forecast hours. Passing only an integer
+# number of contour levels to Matplotlib makes it normalize each frame to its
+# own min/max, which can make a colder frame look visually warmer under a
+# fixed legend. The native scalar sidecars remain the authoritative values;
+# these ranges only define the display normalization.
+PLOT_RANGES = {
+    "temperature": (-10, 80),
+    "temperature850hPa": (-10, 80),
+    "height500hPa": (4800, 6000),
+    "pressureMsl": (980, 1045),
+    "humidity700hPa": (0, 100),
+    "windSpeed300hPa": (0, 180),
+}
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -494,7 +508,12 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
         # Use many color bands so the display does not look block-quantized at
         # normal zoom. This improves visual continuity without changing the
         # native grid or inventing additional observations.
-        filled = ax.contourf(lon_values, lat_values, pressure_values, levels=101, cmap="viridis", alpha=.9, transform=data_crs)
+        plot_low, plot_high = PLOT_RANGES[product_id]
+        filled = ax.contourf(
+            lon_values, lat_values, pressure_values,
+            levels=np.linspace(plot_low, plot_high, 101),
+            cmap="viridis", alpha=.9, extend="both", transform=data_crs
+        )
         pressure_range = finite_range(pressure_values, np)
         if include_map_context and pressure_range and pressure_range[1] > pressure_range[0]:
             ax.contour(lon_values, lat_values, pressure_values, levels=12, colors="#102337", linewidths=.8, transform=data_crs)
@@ -518,18 +537,33 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             units = str(temperature.attrs.get("units", "")).lower()
             if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
                 values = (values - 273.15) * 9 / 5 + 32
-            ax.contourf(lon_values, lat_values, values, levels=101, cmap="coolwarm", alpha=.9, transform=data_crs)
+            plot_low, plot_high = PLOT_RANGES[product_id]
+            ax.contourf(
+                lon_values, lat_values, values,
+                levels=np.linspace(plot_low, plot_high, 101),
+                cmap="coolwarm", alpha=.9, extend="both", transform=data_crs
+            )
         elif config["fill"] == "height":
             if height is None:
                 raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
             values = to_2d(height, np)
-            ax.contourf(lon_values, lat_values, values, levels=101, cmap="PuBuGn", alpha=.9, transform=data_crs)
+            plot_low, plot_high = PLOT_RANGES[product_id]
+            ax.contourf(
+                lon_values, lat_values, values,
+                levels=np.linspace(plot_low, plot_high, 101),
+                cmap="PuBuGn", alpha=.9, extend="both", transform=data_crs
+            )
         elif config["fill"] == "humidity":
             humidity = pressure_slice(find_var(dataset, ("r", "rh", "relative_humidity")), config["level"])
             if humidity is None:
                 raise ValueError(f"The GRIB file does not contain relative humidity at {config['level']} hPa.")
             values = np.clip(to_2d(humidity, np), 0, 100)
-            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 101), cmap="BrBG", alpha=.9, transform=data_crs)
+            plot_low, plot_high = PLOT_RANGES[product_id]
+            ax.contourf(
+                lon_values, lat_values, values,
+                levels=np.linspace(plot_low, plot_high, 101),
+                cmap="BrBG", alpha=.9, extend="both", transform=data_crs
+            )
         elif config["fill"] == "wind":
             if u_wind is None or v_wind is None:
                 raise ValueError(f"The GRIB file does not contain wind components at {config['level']} hPa.")
@@ -541,7 +575,12 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
                 values = values * 2.236936
             elif "kt" in units or "knot" in units:
                 values = values * 1.150779
-            ax.contourf(lon_values, lat_values, values, levels=101, cmap="magma", alpha=.9, transform=data_crs)
+            plot_low, plot_high = PLOT_RANGES[product_id]
+            ax.contourf(
+                lon_values, lat_values, values,
+                levels=np.linspace(plot_low, plot_high, 101),
+                cmap="magma", alpha=.9, extend="both", transform=data_crs
+            )
         if include_map_context and height is not None:
             height_values = to_2d(height, np)
             height_range = finite_range(height_values, np)

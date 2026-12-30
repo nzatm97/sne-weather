@@ -3366,6 +3366,11 @@ body.snez-pseudo-fullscreen {
   background: #101c2b;
 }
 
+.model-map--probe-mode,
+.model-map--probe-mode .maplibregl-canvas {
+  cursor: crosshair;
+}
+
 .model-science-canvas {
   position: absolute;
   inset: 0;
@@ -3456,6 +3461,10 @@ body.snez-pseudo-fullscreen {
   background: rgba(16, 28, 43, .92);
   box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
   backdrop-filter: blur(8px);
+}
+
+.model-map-probe[hidden] {
+  display: none;
 }
 
 .model-map-probe .eyebrow {
@@ -3562,7 +3571,14 @@ body.snez-pseudo-fullscreen {
 
 .timeline-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: .45rem;
+}
+
+.model-probe-toggle[aria-pressed='true'] {
+  border-color: var(--sw-sky);
+  color: var(--sw-text);
+  background: rgba(83, 152, 198, .28);
 }
 
 .model-timeline > input[type='range'] {

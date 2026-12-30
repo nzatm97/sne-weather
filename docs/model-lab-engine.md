@@ -46,9 +46,12 @@ native grid; zooming changes only screen styling, not the underlying values.
 MapLibre draws the barbs as a separate overlay and
 recalculates their screen geometry during camera movement. The PNG therefore
 remains a scalar field rather than locking contours or barbs to one raster
-zoom level. The color fill uses MapLibre's linear display resampling to reduce
-block edges; this is a visual interpolation only, not data assimilation or
-invented spatial detail, and the native-grid resolution remains disclosed.
+zoom level. The color fill uses the native scalar sidecar with a fixed,
+field-specific meteorological display range, then applies only screen-space
+interpolation. This keeps a colder value visually colder across forecast
+frames instead of re-normalizing each PNG to its own minimum and maximum.
+It is a visual interpolation only, not data assimilation or invented spatial
+detail, and the native-grid resolution remains disclosed.
 If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected
@@ -94,9 +97,11 @@ forecast frame and when the selected location changes. Live browser fields
 show the nearest returned browser-grid sample and label that limitation
 explicitly; they do not imply native-GRIB precision.
 
-The Model Lab now also supports map-click inspection without changing the
-site-wide selected location. A click or tap places a temporary probe marker
-and reads the current product and forecast frame from the same loaded data:
+The Model Lab now also supports explicit map-probe mode without changing the
+site-wide selected location. The user activates `Probe map` beside the
+timeline, then clicks or taps a location. The temporary probe marker and card
+disappear when probing is stopped. The current product and forecast frame are
+read from the same loaded data:
 fixed artifacts use bilinear interpolation over the native WGS84 grid, while
 live fields identify the nearest returned browser-grid sample. The card shows
 the value, units, valid time, coordinates, and method, and can copy or

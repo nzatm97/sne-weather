@@ -10,7 +10,7 @@ import {
   nearestArtifactFrame,
   resolveArtifactUrl,
   validTimeFromLocations
-} from './model-run.js?v=20261230-model-probe-1';
+} from './model-run.js?v=20261230-model-probe-2';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -572,6 +572,29 @@ class ScientificCanvasRenderer {
     this.draw();
   }
 
+  setArtifactData(payload, field) {
+    const scalarGrid = payload?.fields?.scalarGrid;
+    const latitudes = scalarGrid?.latitudes?.map(Number).filter(Number.isFinite) || [];
+    const longitudes = scalarGrid?.longitudes?.map(Number).filter(Number.isFinite) || [];
+    if (!scalarGrid || latitudes.length < 2 || longitudes.length < 2) {
+      this.clear();
+      return;
+    }
+    this.data = {
+      scalarPayload: payload,
+      grid: {
+        rows: Number(scalarGrid.rows),
+        columns: Number(scalarGrid.columns),
+        region: {
+          bounds: [[Math.min(...latitudes), Math.min(...longitudes)], [Math.max(...latitudes), Math.max(...longitudes)]]
+        }
+      },
+      field,
+      hour: 0
+    };
+    this.draw();
+  }
+
   setHour(hour) {
     if (!this.data) return;
     this.data.hour = Number(hour);
@@ -599,6 +622,7 @@ class ScientificCanvasRenderer {
 
   valueAt(index, fieldName = this.data?.field?.apiFields?.[0]) {
     if (!this.data) return null;
+    if (this.data.scalarPayload) return scalarGridValue(this.data.scalarPayload.fields?.scalarGrid, index);
     return valueAtHour(this.data.locations[index], fieldName, this.data.hour);
   }
 
@@ -679,8 +703,10 @@ class ScientificCanvasRenderer {
     this.context.imageSmoothingEnabled = true;
     this.context.drawImage(raster, left * ratio, top * ratio, fieldWidth * ratio, fieldHeight * ratio);
     this.context.globalAlpha = 1;
-    this.drawContours(grid, field, ratio);
-    this.drawVectors(grid, field, ratio);
+    if (!this.data.scalarPayload) {
+      this.drawContours(grid, field, ratio);
+      this.drawVectors(grid, field, ratio);
+    }
   }
 
   project(lat, lon) {
@@ -859,6 +885,7 @@ export function createModelViewer({
   let artifactScalarToken = 0;
   let artifactContourToken = 0;
   let artifactWindDrawQueued = false;
+  let probeModeActive = false;
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
@@ -1244,6 +1271,7 @@ export function createModelViewer({
   }
 
   function inspectMapPoint(latitude, longitude) {
+    if (!probeModeActive) return;
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     mapProbe = { lat: latitude, lon: longitude };
     mapProbeMarker?.remove();
@@ -1255,6 +1283,22 @@ export function createModelViewer({
     if (mapProbeCoordinatesElement) mapProbeCoordinatesElement.textContent = mapProbeCoordinatesLabel(latitude, longitude);
     setMapProbePanelState({ meta: 'Reading the selected model grid…' });
     updateMapProbeValue();
+  }
+
+  function hideMapProbe() {
+    mapProbeMarker?.remove();
+    mapProbeMarker = null;
+    mapProbe = null;
+    if (mapProbePanelElement) mapProbePanelElement.hidden = true;
+    if (mapProbeCopyButton) mapProbeCopyButton.disabled = true;
+    if (mapProbeDownloadButton) mapProbeDownloadButton.disabled = true;
+  }
+
+  function setProbeMode(active = false) {
+    probeModeActive = Boolean(active);
+    mapElement.classList.toggle('model-map--probe-mode', probeModeActive);
+    if (!probeModeActive) hideMapProbe();
+    return probeModeActive;
   }
 
   function useMapProbeLocation() {
@@ -1532,11 +1576,18 @@ export function createModelViewer({
       }
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = payload;
+      // The sidecar is the authoritative native-grid field. Render it with
+      // the fixed browser legend range so the visible field and numeric probe
+      // remain comparable, including for artifacts built before the pipeline
+      // adopted explicit Matplotlib normalization.
+      renderer.setArtifactData(payload, field);
+      if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
       updateLocationProbeFromScalar(field);
       updateArtifactContours(payload, field);
     } catch (error) {
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = null;
+      renderer.clear();
       const contourSource = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
       contourSource?.setData(emptyContourFeatureCollection());
       if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', 'none');
@@ -1795,6 +1846,7 @@ export function createModelViewer({
 
   return {
     setHour(hour) { updateField(hour); },
+    setProbeMode,
     setLocation(location) {
       const latitude = Number(location?.lat);
       const longitude = Number(location?.lon);

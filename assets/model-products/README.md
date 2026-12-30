@@ -22,6 +22,9 @@ The generator writes:
   auxiliary native grids; Model Lab converts those grids into WGS84
   zoom-aware contour lines instead of baking coarse contour strokes into the
   PNG;
+- fixed field-specific display ranges are used for raster normalization so
+  colors remain comparable across forecast hours; the scalar sidecar remains
+  authoritative for numeric values;
 - `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
   and border asset drawn by MapLibre above the field and below place labels.
   This keeps the scientific raster and interactive geographic context in the

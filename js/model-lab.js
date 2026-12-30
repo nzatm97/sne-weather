@@ -2,8 +2,8 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-probe-1';
-import { loadModelRunManifest } from './model-run.js?v=20261230-model-probe-1';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-probe-2';
+import { loadModelRunManifest } from './model-run.js?v=20261230-model-probe-2';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -70,6 +70,7 @@ const elements = {
   spatialMapProbeUse: document.getElementById('spatialMapProbeUse'),
   spatialMapProbeCopy: document.getElementById('spatialMapProbeCopy'),
   spatialMapProbeDownload: document.getElementById('spatialMapProbeDownload'),
+  spatialPointerToggle: document.getElementById('spatialPointerToggle'),
   spatialPlay: document.getElementById('spatialPlay'),
   spatialStop: document.getElementById('spatialStop'),
   spatialPrev: document.getElementById('spatialPrev'),
@@ -420,6 +421,12 @@ elements.spatialRegion.addEventListener('change', () => {
   viewer?.setRegion(elements.spatialRegion.value);
 });
 elements.spatialOpacity.addEventListener('input', () => viewer?.setOpacity?.(elements.spatialOpacity.value));
+elements.spatialPointerToggle.addEventListener('click', () => {
+  const active = elements.spatialPointerToggle.getAttribute('aria-pressed') !== 'true';
+  const enabled = viewer?.setProbeMode?.(active) ?? active;
+  elements.spatialPointerToggle.setAttribute('aria-pressed', String(enabled));
+  elements.spatialPointerToggle.textContent = enabled ? 'Stop probing' : 'Probe map';
+});
 elements.spatialPrev.addEventListener('click', () => stepSpatialFrame(-1));
 elements.spatialNext.addEventListener('click', () => stepSpatialFrame(1));
 document.querySelectorAll('[data-quick-hour]').forEach((button) => button.addEventListener('click', () => {
