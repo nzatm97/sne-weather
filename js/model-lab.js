@@ -59,8 +59,11 @@ const elements = {
   spatialRegion: document.getElementById('spatialRegion'),
   spatialOpacity: document.getElementById('spatialOpacity'),
   spatialPlay: document.getElementById('spatialPlay'),
+  spatialStop: document.getElementById('spatialStop'),
   spatialPrev: document.getElementById('spatialPrev'),
-  spatialNext: document.getElementById('spatialNext')
+  spatialNext: document.getElementById('spatialNext'),
+  modelFullscreen: document.getElementById('modelFullscreen'),
+  modelPseudoExit: document.getElementById('modelPseudoExit')
 };
 
 let activeLocation = loadActiveLocation();
@@ -120,6 +123,75 @@ function renderSpatialRunOptions(modelId = elements.spatialModel.value, manifest
 
 function updateTimelineValue(value = elements.spatialHour.value) {
   elements.spatialTimelineValue.textContent = `+${Number(value)} hours`;
+}
+
+function stopSpatialAnimation() {
+  stopSpatialPlayback?.();
+  stopSpatialPlayback = null;
+  elements.spatialPlay.textContent = 'Play';
+}
+
+function setSpatialHour(value, { stop = true } = {}) {
+  if (stop) stopSpatialAnimation();
+  const min = Number(elements.spatialHour.min || 0);
+  const max = Number(elements.spatialHour.max || 72);
+  const step = Number(elements.spatialHour.step || 3);
+  const next = Math.min(max, Math.max(min, Number(value)));
+  const aligned = min + (Math.round((next - min) / step) * step);
+  elements.spatialHour.value = String(Math.min(max, Math.max(min, aligned)));
+  updateTimelineValue(elements.spatialHour.value);
+  viewer?.setHour(elements.spatialHour.value);
+}
+
+function stepSpatialFrame(delta) {
+  const step = Number(elements.spatialHour.step || 3);
+  setSpatialHour(Number(elements.spatialHour.value) + (step * delta));
+}
+
+function nativeModelFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function updateModelFullscreenControls() {
+  const active = Boolean(nativeModelFullscreenElement()) || elements.spatialPanel.classList.contains('is-pseudo-fullscreen');
+  elements.modelFullscreen.textContent = active ? 'Exit full screen' : 'Full screen';
+  elements.modelPseudoExit.hidden = !elements.spatialPanel.classList.contains('is-pseudo-fullscreen');
+}
+
+async function exitModelFullscreen() {
+  if (nativeModelFullscreenElement()) {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+  elements.spatialPanel.classList.remove('is-pseudo-fullscreen');
+  document.documentElement.classList.remove('snez-pseudo-fullscreen');
+  document.body.classList.remove('snez-pseudo-fullscreen');
+  updateModelFullscreenControls();
+  window.setTimeout(() => viewer?.resize(), 80);
+}
+
+async function enterModelFullscreen() {
+  if (nativeModelFullscreenElement() || elements.spatialPanel.classList.contains('is-pseudo-fullscreen')) return exitModelFullscreen();
+  try {
+    if (elements.spatialPanel.requestFullscreen) {
+      await elements.spatialPanel.requestFullscreen();
+    } else if (elements.spatialPanel.webkitRequestFullscreen) {
+      elements.spatialPanel.webkitRequestFullscreen();
+    } else {
+      throw new Error('Native fullscreen is unavailable.');
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 60));
+    if (!nativeModelFullscreenElement()) throw new Error('Native fullscreen did not activate.');
+    updateModelFullscreenControls();
+    window.setTimeout(() => viewer?.resize(), 80);
+  } catch {
+    elements.spatialPanel.classList.add('is-pseudo-fullscreen');
+    document.documentElement.classList.add('snez-pseudo-fullscreen');
+    document.body.classList.add('snez-pseudo-fullscreen');
+    updateModelFullscreenControls();
+    window.setTimeout(() => viewer?.resize(), 80);
+  }
 }
 
 function renderMetadata(ids) {
@@ -301,6 +373,8 @@ viewer = createModelViewer({
   initialModel: elements.spatialModel.value,
   artifactManifest
 });
+elements.spatialRegion.value = 'current-location';
+viewer?.setLocation(activeLocation);
 elements.spatialModel.addEventListener('change', () => {
   renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
   const runId = viewer?.setModel(elements.spatialModel.value);
@@ -309,29 +383,55 @@ elements.spatialModel.addEventListener('change', () => {
 elements.spatialRun.addEventListener('change', () => viewer?.setRun(elements.spatialRun.value));
 elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));
 elements.spatialHour.addEventListener('input', () => {
+  stopSpatialAnimation();
   updateTimelineValue(elements.spatialHour.value);
   viewer?.setHour(elements.spatialHour.value);
 });
-elements.spatialRegion.addEventListener('change', () => viewer?.setRegion(elements.spatialRegion.value));
+elements.spatialRegion.addEventListener('change', () => {
+  stopSpatialAnimation();
+  viewer?.setRegion(elements.spatialRegion.value);
+});
 elements.spatialOpacity.addEventListener('input', () => viewer?.setOpacity?.(elements.spatialOpacity.value));
-elements.spatialPrev.addEventListener('click', () => { const value = Math.max(0, Number(elements.spatialHour.value) - Number(elements.spatialHour.step || 3)); elements.spatialHour.value = String(value); updateTimelineValue(value); viewer?.setHour(value); });
-elements.spatialNext.addEventListener('click', () => { const value = Math.min(Number(elements.spatialHour.max || 72), Number(elements.spatialHour.value) + Number(elements.spatialHour.step || 3)); elements.spatialHour.value = String(value); updateTimelineValue(value); viewer?.setHour(value); });
+elements.spatialPrev.addEventListener('click', () => stepSpatialFrame(-1));
+elements.spatialNext.addEventListener('click', () => stepSpatialFrame(1));
 document.querySelectorAll('[data-quick-hour]').forEach((button) => button.addEventListener('click', () => {
   const value = Math.min(Number(elements.spatialHour.max || 72), Number(button.dataset.quickHour));
-  elements.spatialHour.value = String(value);
-  updateTimelineValue(value);
-  viewer?.setHour(value);
+  setSpatialHour(value);
 }));
 elements.spatialPlay.addEventListener('click', () => {
   if (stopSpatialPlayback) {
-    stopSpatialPlayback();
-    stopSpatialPlayback = null;
-    elements.spatialPlay.textContent = 'Play';
+    stopSpatialAnimation();
     return;
   }
   elements.spatialPlay.textContent = 'Pause';
   stopSpatialPlayback = viewer?.play({ onFrame: (frame) => { elements.spatialHour.value = String(frame); updateTimelineValue(frame); } }) || null;
 });
+elements.spatialStop.addEventListener('click', stopSpatialAnimation);
+elements.modelFullscreen.addEventListener('click', enterModelFullscreen);
+elements.modelPseudoExit.addEventListener('click', exitModelFullscreen);
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target instanceof HTMLButtonElement || target?.isContentEditable) return;
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    stepSpatialFrame(-1);
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    stepSpatialFrame(1);
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  updateModelFullscreenControls();
+  window.setTimeout(() => viewer?.resize(), 80);
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  updateModelFullscreenControls();
+  window.setTimeout(() => viewer?.resize(), 80);
+});
 
 updateTimelineValue();
+updateModelFullscreenControls();
 loadModels();

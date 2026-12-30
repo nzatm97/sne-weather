@@ -12,9 +12,12 @@ export const CONFIG = {
       radarPrefetchAhead: 2,
       radarPrefetchBehind: 1,
       radarCacheSize: 5,
-      darkTiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      // CARTO's no-key dark raster keeps geography legible under the MRMS
+      // overlay. The standard OSM layer remains available as a user choice.
+      darkTiles: 'https://{a-d}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+      lightTiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       attribution:
-        '&copy; OpenStreetMap contributors &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'
+        '&copy; OpenStreetMap contributors &copy; CARTO &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'
     },
     endpoints: {
       geocode: 'https://nominatim.openstreetmap.org/search',

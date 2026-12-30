@@ -3163,6 +3163,48 @@ body.snez-pseudo-fullscreen {
   z-index: 700;
 }
 
+.radar-viewer:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: #081523;
+}
+
+.radar-viewer:fullscreen .radar-map-stage {
+  min-height: 0;
+  height: min(62vh, 760px);
+}
+
+.radar-viewer:fullscreen .radar-page-map {
+  height: 100%;
+  min-height: 0;
+}
+
+.radar-viewer.is-pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: #081523;
+}
+
+.radar-viewer.is-pseudo-fullscreen .radar-map-stage {
+  min-height: 0;
+  height: min(62vh, 760px);
+}
+
+.radar-viewer.is-pseudo-fullscreen .radar-page-map {
+  height: 100%;
+  min-height: 0;
+}
+
 .mobile-header {
   display: none;
 }
@@ -3199,6 +3241,22 @@ body.snez-pseudo-fullscreen {
 .model-mode.is-active {
   color: var(--sw-text);
   background: var(--sw-sky);
+}
+
+.beta-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5em;
+  padding: .12rem .48rem;
+  border: 1px solid rgba(227, 184, 120, .6);
+  border-radius: 999px;
+  color: var(--sw-sunlight);
+  font-family: var(--font-mono);
+  font-size: .42em;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  vertical-align: middle;
 }
 
 .model-viewer,
@@ -3260,6 +3318,11 @@ body.snez-pseudo-fullscreen {
   text-transform: none;
 }
 
+.model-fullscreen-button {
+  align-self: end;
+  white-space: nowrap;
+}
+
 .model-run-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3297,6 +3360,13 @@ body.snez-pseudo-fullscreen {
   position: relative;
   min-height: 500px;
   background: #101c2b;
+}
+
+.model-pseudo-exit {
+  position: absolute;
+  top: .8rem;
+  right: .8rem;
+  z-index: 700;
 }
 
 .model-map {
@@ -3379,6 +3449,16 @@ body.snez-pseudo-fullscreen {
   margin-bottom: .14rem;
 }
 
+.timeline-key-hint {
+  margin-left: .45rem;
+  color: #88a8bb;
+  font-family: var(--font-mono);
+  font-size: .72em;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .timeline-heading strong {
   color: var(--sw-text);
   font-family: var(--font-mono);
@@ -3446,6 +3526,49 @@ body.snez-pseudo-fullscreen {
   color: var(--sw-muted);
   font-size: .78rem;
   background: #142638;
+}
+
+.model-viewer:fullscreen {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  width: 100vw;
+  height: 100vh;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: #142638;
+}
+
+.model-viewer:fullscreen .model-map-stage {
+  min-height: 0;
+}
+
+.model-viewer:fullscreen .model-map {
+  height: 100%;
+  min-height: 0;
+}
+
+.model-viewer.is-pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  width: 100vw;
+  height: 100dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: #142638;
+}
+
+.model-viewer.is-pseudo-fullscreen .model-map-stage {
+  min-height: 0;
+}
+
+.model-viewer.is-pseudo-fullscreen .model-map {
+  height: 100%;
+  min-height: 0;
 }
 
 .model-run-note {

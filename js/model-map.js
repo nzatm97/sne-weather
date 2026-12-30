@@ -48,6 +48,25 @@ const REGIONS = {
   }
 };
 
+function currentLocationRegion(location = selectedLocation()) {
+  const [[south, west], [north, east]] = REGIONS.lower48.bounds;
+  const latPadding = 2.15;
+  const lonPadding = 3.05;
+  return {
+    label: `Current location · ${location.name || 'selected location'}`,
+    bounds: [
+      [Math.max(south, Number(location.lat) - latPadding), Math.max(west, Number(location.lon) - lonPadding)],
+      [Math.min(north, Number(location.lat) + latPadding), Math.min(east, Number(location.lon) + lonPadding)]
+    ],
+    gridStep: .4
+  };
+}
+
+function getRegion(regionId = 'lower48') {
+  if (regionId === 'current-location') return currentLocationRegion();
+  return REGIONS[regionId] || REGIONS.lower48;
+}
+
 const FIELD_CONFIG = {
   temperature: {
     label: '2 m temperature', unit: '°F', apiFields: ['temperature_2m'], range: [-10, 80], decimals: 0,
@@ -162,8 +181,8 @@ function modelLabel(modelId) {
 }
 
 function createGrid(regionId) {
-  const constrainedRegion = REGIONS[regionId] ? regionId : 'lower48';
-  const region = REGIONS[constrainedRegion];
+  const constrainedRegion = regionId === 'current-location' || REGIONS[regionId] ? regionId : 'lower48';
+  const region = getRegion(constrainedRegion);
   const [[south, west], [north, east]] = region.bounds;
   const rows = Math.round((north - south) / region.gridStep) + 1;
   const columns = Math.round((east - west) / region.gridStep) + 1;
@@ -652,7 +671,7 @@ export function createModelViewer({
   const renderer = new ScientificCanvasRenderer(map);
   let marker = null;
   let currentHour = 0;
-  let currentRegion = 'lower48';
+  let currentRegion = 'current-location';
   let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
   let currentProduct = 'temperature';
   let requestToken = 0;
@@ -670,7 +689,7 @@ export function createModelViewer({
       const [west, south, east, north] = currentRun.bounds.map(Number);
       return [[south, west], [north, east]];
     }
-    return REGIONS[currentRegion]?.bounds || REGIONS.lower48.bounds;
+    return getRegion(currentRegion).bounds;
   }
 
   function updateDomainMask() {
@@ -690,17 +709,17 @@ export function createModelViewer({
     if (runNoteElement) runNoteElement.textContent = currentRun.note;
     if (coverageElement) coverageElement.textContent = currentRun.sourceMode === 'artifact'
       ? (currentRun.coverage || 'Lower 48')
-      : REGIONS[currentRegion].label;
+      : getRegion(currentRegion).label;
     if (resolutionElement) resolutionElement.textContent = currentRun.sourceMode === 'artifact'
       ? (currentRun.resolution || 'Native GRIB2 grid')
-      : `${REGIONS[currentRegion].gridStep}° browser field`;
+      : `${getRegion(currentRegion).gridStep}° browser field`;
     if (sourceNoteElement) {
       if (currentRun.sourceMode === 'artifact') {
         sourceNoteElement.textContent = `Source: ${currentRun.source || 'Local reviewed model artifact'}. This fixed-cycle frame was generated from a local GRIB2 pipeline and is displayed at its published geographic extent.`;
       } else if (currentModel === 'ndfd') {
         sourceNoteElement.innerHTML = 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. This official raster path is available for 2 m temperature; the NDFD service does not expose a fixed cycle manifest to this browser viewer.';
       } else {
-        sourceNoteElement.innerHTML = `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${REGIONS[currentRegion].gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
+        sourceNoteElement.innerHTML = `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${getRegion(currentRegion).gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
       }
     }
     mapElement.classList.remove('model-map--sampled-grid');
@@ -917,10 +936,10 @@ export function createModelViewer({
   }
 
   map.on('load', () => {
-    map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
-    // Keep the national overview as the minimum camera extent. Users can
-    // zoom in to inspect a field, but cannot pan out into an empty grey frame.
-    map.setMinZoom(Math.max(3, map.getZoom()));
+    map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+    // Keep the Lower 48 as the minimum camera extent. The initial camera is
+    // location-focused, but users can zoom back out to the full model domain.
+    map.setMinZoom(3);
     updateDomainMask();
     resolveMapReady(map);
     updateMarker();
@@ -939,8 +958,12 @@ export function createModelViewer({
     setHour(hour) { updateField(hour); },
     setLocation(location) {
       updateMarker(location);
-      map.setCenter([Number(location.lon), Number(location.lat)]);
-      map.setZoom(Math.max(map.getZoom(), 6));
+      if (currentRegion === 'current-location') {
+        map.fitBounds(mapBounds(currentLocationRegion(location).bounds), { padding: 20, maxZoom: 8, duration: 0 });
+      } else {
+        map.setCenter([Number(location.lon), Number(location.lat)]);
+        map.setZoom(Math.max(map.getZoom(), 6));
+      }
     },
     setModel(modelId) {
       if (!SUPPORTED_MAP_MODELS.some((model) => model.id === modelId)) return;
@@ -948,7 +971,7 @@ export function createModelViewer({
       currentRun = getRunOptions(currentModel, artifactManifest)[1] || getLiveRunOption(currentModel);
       fieldData = null;
       updateDomainMask();
-      if (currentRun.sourceMode === 'artifact') map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
+      map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
       updateField(currentHour);
       return currentRun.id;
     },
@@ -959,9 +982,9 @@ export function createModelViewer({
       updateField(currentHour);
     },
     setRegion(regionId) {
-      currentRegion = REGIONS[regionId] ? regionId : 'lower48';
+      currentRegion = regionId === 'current-location' || REGIONS[regionId] ? regionId : 'lower48';
       updateDomainMask();
-      map.fitBounds(mapBounds(REGIONS[currentRegion].bounds), { padding: 20, duration: 0 });
+      map.fitBounds(mapBounds(getRegion(currentRegion).bounds), { padding: 20, maxZoom: 8, duration: 0 });
       if (currentRun.sourceMode !== 'artifact') fieldData = null;
       updateField(currentHour);
     },

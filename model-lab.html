@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261229-model-runs-2" />
+    <link rel="stylesheet" href="styles.css?v=20261229-viewer-controls-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -67,7 +67,7 @@
           <section class="page-heading page-heading--compact">
             <div>
               <p class="eyebrow">Weather, understood.</p>
-              <h1>Model Lab</h1>
+              <h1>Model Lab <span class="beta-badge">Beta</span></h1>
               <p class="page-lede">Explore operational model fields or compare point guidance at <strong id="modelLocationName">Hartford, CT</strong>.</p>
             </div>
           </section>
@@ -86,7 +86,8 @@
                 <label>Model<select id="spatialModel"><option value="gfs" selected>GFS</option></select></label>
                 <label>Run<select id="spatialRun"><option value="latest">Latest available</option></select></label>
                 <label>Product<select id="spatialProduct"><option value="temperature">2 m temperature + wind</option><option value="pressureMsl">MSLP + surface wind</option><option value="precipAmountIn">Hourly precipitation</option><option value="snowAmountIn">Snowfall</option><option value="temperature850hPa">850-hPa temperature + heights</option><option value="height500hPa">500-hPa heights + wind</option><option value="temperature500hPa">500-hPa temperature + heights</option><option value="humidity700hPa">700-hPa relative humidity + wind</option><option value="windSpeed300hPa">300-hPa jet wind + heights</option><option value="apparentTemp">Feels like</option><option value="dewPoint">Dew point</option><option value="windSpeedMph">10-m wind speed</option><option value="windGustMph">Wind gusts</option><option value="cape">Surface CAPE</option></select></label>
-                <label>Coverage<select id="spatialRegion"><option value="lower48" selected>Lower 48</option><option value="northeast">Northeast U.S.</option><option value="southern-new-england">Southern New England</option></select></label>
+                <label>Coverage<select id="spatialRegion"><option value="current-location" selected>Current location</option><option value="lower48">Lower 48</option><option value="northeast">Northeast U.S.</option><option value="southern-new-england">Southern New England</option></select></label>
+                <button id="modelFullscreen" class="btn btn-ghost model-fullscreen-button" type="button">Full screen</button>
               </div>
             </div>
             <div class="model-run-strip" aria-label="Selected model run metadata">
@@ -96,12 +97,13 @@
               <div><span>Field resolution</span><strong id="spatialResolution">1.5° browser field</strong></div>
             </div>
             <div class="model-map-stage">
-              <div id="modelMap" class="model-map" role="application" aria-label="Interactive Lower 48 numerical weather model field map"></div>
+              <div id="modelMap" class="model-map" role="application" aria-label="Interactive numerical weather model field map"></div>
+              <button id="modelPseudoExit" class="btn btn-ghost model-pseudo-exit" type="button" hidden>Exit full screen</button>
               <div class="map-readout"><strong id="spatialTime">Forecast hour +0</strong><span id="spatialMapStatus">Loading the latest available model guidance…</span></div>
               <div class="map-legend" aria-label="Model field legend"><span id="spatialLegendUnit">°F</span><div class="map-legend__bar"></div><div id="spatialLegendLabels" class="map-legend__labels"><span>-10</span><span>20</span><span>50</span><span>80</span></div></div>
             </div>
             <div class="model-timeline">
-              <div class="timeline-heading"><div><p class="eyebrow">Forecast timeline</p><strong id="spatialTimelineValue">+0 hours</strong></div><div class="timeline-actions"><button id="spatialPrev" class="btn btn-ghost" type="button" aria-label="Previous forecast frame">Previous</button><button id="spatialPlay" class="btn btn-secondary" type="button">Play</button><button id="spatialNext" class="btn btn-ghost" type="button" aria-label="Next forecast frame">Next</button></div></div>
+              <div class="timeline-heading"><div><p class="eyebrow">Forecast timeline <span class="timeline-key-hint">← / → to step</span></p><strong id="spatialTimelineValue">+0 hours</strong></div><div class="timeline-actions"><button id="spatialPrev" class="btn btn-ghost" type="button" aria-label="Previous forecast frame">Previous</button><button id="spatialPlay" class="btn btn-secondary" type="button">Play</button><button id="spatialStop" class="btn btn-ghost" type="button">Stop</button><button id="spatialNext" class="btn btn-ghost" type="button" aria-label="Next forecast frame">Next</button></div></div>
               <input id="spatialHour" type="range" min="0" max="72" step="3" value="0" aria-label="Forecast hour" />
               <div id="spatialTimelineScale" class="timeline-scale" aria-hidden="true"><span>+0h</span><span>+24h</span><span>+48h</span><span>+72h</span></div>
               <div class="timeline-quick" aria-label="Quick forecast times"><button type="button" data-quick-hour="0">Now</button><button type="button" data-quick-hour="24">+24h</button><button type="button" data-quick-hour="48">+48h</button><button type="button" data-quick-hour="72">+72h</button></div>
@@ -146,6 +148,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/model-lab.js?v=20261229-model-runs-3"></script>
+    <script type="module" src="js/model-lab.js?v=20261229-viewer-controls-1"></script>
   </body>
 </html>

@@ -36,11 +36,32 @@ transparent, fixed-extent frames for:
 - mean sea-level pressure and precipitation contours.
 
 The script writes a schema-2 manifest plus PNG frames under a run-specific
-directory. The output images preserve the model grid's structure; they do not
-claim additional resolution through artificial smoothing. It does not fetch,
-upload, publish, or alter production files. It is intentionally separate from
-the browser so a future scheduled/manual data build can be reviewed before
+directory. Each run is rendered in a temporary directory and promoted only
+after all requested products finish; the manifest is replaced atomically.
+The output images preserve the model grid's structure; they do not claim
+additional resolution through artificial smoothing. It does not fetch, upload,
+publish, or alter production files. It is intentionally separate from the
+browser so a future scheduled/manual data build can be reviewed before
 generated assets are committed.
+
+The repeatable review loop is:
+
+```bash
+python3 tools/build_scientific_products.py \
+  --input /path/to/approved/gfs-cycle/ \
+  --output assets/model-products \
+  --model-id gfs \
+  --model-label "GFS" \
+  --cycle "YYYY-MM-DD HHZ"
+
+python3 tools/validate_scientific_products.py --root assets/model-products
+```
+
+The validator checks schema, run/product/frame metadata, PNG signatures,
+duplicate forecast hours, safe frame paths, and confirms that raw GRIB2 files
+were not copied into the website-facing directory. This is the pipeline
+foundation for later automation: fetching, scheduling, and external storage
+remain separate decisions and are not enabled by the static site.
 
 The supplied WRF notebooks informed the map styling and field selection: geographic projections, `contourf`, labeled contours, barbs, paired products, and Skew-T conventions. The notebooks are research references, not production data sources.
 

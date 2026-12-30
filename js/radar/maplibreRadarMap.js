@@ -1,5 +1,5 @@
 import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from '../../assets/vendor/maplibre-gl.mjs';
-import { CONFIG } from '../config.js?v=20261229-radar-gl-3';
+import { CONFIG } from '../config.js?v=20261229-viewer-controls-1';
 
 const ALERT_SOURCE_ID = 'snezweather-nws-alerts';
 const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';
@@ -65,9 +65,16 @@ function mapStyle() {
   return {
     version: 8,
     sources: {
-      osm: {
+      'osm-dark': {
         type: 'raster',
         tiles: [CONFIG.map.darkTiles],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: CONFIG.map.attribution
+      },
+      'osm-light': {
+        type: 'raster',
+        tiles: [CONFIG.map.lightTiles],
         tileSize: 256,
         maxzoom: 19,
         attribution: CONFIG.map.attribution
@@ -79,14 +86,28 @@ function mapStyle() {
     },
     layers: [
       {
-        id: 'snezweather-basemap',
+        id: 'snezweather-basemap-dark',
         type: 'raster',
-        source: 'osm',
+        source: 'osm-dark',
+        paint: {
+          'raster-saturation': 0,
+          'raster-brightness-min': 0.02,
+          'raster-brightness-max': 0.9,
+          'raster-contrast': 0.06,
+          'raster-fade-duration': 0
+        }
+      },
+      {
+        id: 'snezweather-basemap-light',
+        type: 'raster',
+        source: 'osm-light',
+        layout: { visibility: 'none' },
         paint: {
           'raster-saturation': -0.72,
           'raster-brightness-min': 0.04,
           'raster-brightness-max': 0.72,
-          'raster-contrast': 0.08
+          'raster-contrast': 0.08,
+          'raster-fade-duration': 0
         }
       },
       {
@@ -112,7 +133,7 @@ function mapStyle() {
   };
 }
 
-export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onMoveEnd, onError, onFrameIdle } = {}) {
+export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, basemap = 'dark', onMoveEnd, onError, onFrameIdle } = {}) {
   const map = new MapLibreMap({
     container,
     style: mapStyle(),
@@ -136,6 +157,7 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onM
   let isMoving = false;
   let activeFrameKey = '';
   let desiredOpacity = CONFIG.map.radarOpacity;
+  let currentBasemap = basemap === 'light' ? 'light' : 'dark';
   let cacheClock = 0;
   const frameLayers = new Map();
 
@@ -205,8 +227,17 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onM
     });
   }
 
+  function setBasemap(theme = 'dark') {
+    currentBasemap = theme === 'light' ? 'light' : 'dark';
+    if (!map.getLayer('snezweather-basemap-dark') || !map.getLayer('snezweather-basemap-light')) return;
+    map.setLayoutProperty('snezweather-basemap-dark', 'visibility', currentBasemap === 'dark' ? 'visible' : 'none');
+    map.setLayoutProperty('snezweather-basemap-light', 'visibility', currentBasemap === 'light' ? 'visible' : 'none');
+    map.triggerRepaint();
+  }
+
   map.on('load', () => {
     isReady = true;
+    setBasemap(currentBasemap);
     map.fitBounds(mapBounds(bounds), { padding: 20, maxZoom: 5, duration: 0 });
     readyResolve(map);
   });
@@ -284,6 +315,7 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, onM
       map.setLayoutProperty(ALERT_FILL_LAYER_ID, 'visibility', visibility);
       map.setLayoutProperty(ALERT_LINE_LAYER_ID, 'visibility', visibility);
     },
+    setBasemap,
     fitBounds(nextBounds, options = {}) {
       map.fitBounds(mapBounds(nextBounds), { padding: 20, duration: 0, ...options });
     },
