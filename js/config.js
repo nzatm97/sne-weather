@@ -12,14 +12,13 @@ export const CONFIG = {
       radarPrefetchAhead: 2,
       radarPrefetchBehind: 1,
       radarCacheSize: 5,
-      // CARTO's no-key dark raster keeps geography legible under the MRMS
-      // overlay. The standard OSM layer remains available as a user choice.
-      // The rastertiles path is required for CARTO's labeled Dark Matter
-      // tiles; the shorter path returns no usable map tiles.
-      darkTiles: 'https://{a-d}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png',
-      lightTiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      // OpenFreeMap supplies a labeled vector basemap without an API key.
+      // Both styles use the same OpenStreetMap/OpenMapTiles geometry, so the
+      // radar WMS and the geography remain in the same Web Mercator grid.
+      darkStyle: 'https://tiles.openfreemap.org/styles/dark',
+      lightStyle: 'https://tiles.openfreemap.org/styles/positron',
       attribution:
-        '&copy; OpenStreetMap contributors &copy; CARTO &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'
+        '&copy; <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> &copy; OpenMapTiles &copy; OpenStreetMap contributors &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'
     },
     endpoints: {
       geocode: 'https://nominatim.openstreetmap.org/search',
