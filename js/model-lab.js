@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, saveRecentSearch, setupSearch } from './search.js';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions } from './model-map.js?v=20261229-science-3';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261229-model-runs-1';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -38,13 +38,21 @@ const elements = {
   comparePanel: document.getElementById('comparePanel'),
   map: document.getElementById('modelMap'),
   spatialModel: document.getElementById('spatialModel'),
+  spatialRun: document.getElementById('spatialRun'),
   spatialProduct: document.getElementById('spatialProduct'),
   spatialTitle: document.getElementById('spatialViewerTitle'),
   spatialSourceNote: document.getElementById('spatialSourceNote'),
   spatialLegendUnit: document.getElementById('spatialLegendUnit'),
   spatialLegendLabels: document.getElementById('spatialLegendLabels'),
+  spatialRunLabel: document.getElementById('spatialRunLabel'),
+  spatialValidTime: document.getElementById('spatialValidTime'),
+  spatialCoverage: document.getElementById('spatialCoverage'),
+  spatialResolution: document.getElementById('spatialResolution'),
+  spatialRunNote: document.getElementById('spatialRunNote'),
   spatialStatus: document.getElementById('spatialMapStatus'),
   spatialTime: document.getElementById('spatialTime'),
+  spatialTimelineValue: document.getElementById('spatialTimelineValue'),
+  spatialTimelineScale: document.getElementById('spatialTimelineScale'),
   spatialHour: document.getElementById('spatialHour'),
   spatialRegion: document.getElementById('spatialRegion'),
   spatialOpacity: document.getElementById('spatialOpacity'),
@@ -99,6 +107,14 @@ function renderCatalog() {
 
 function renderSpatialModelOptions() {
   elements.spatialModel.innerHTML = getModelMapOptions().map(({ id, label }) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
+}
+
+function renderSpatialRunOptions(modelId = elements.spatialModel.value) {
+  elements.spatialRun.innerHTML = getModelRunOptions(modelId).map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
+}
+
+function updateTimelineValue(value = elements.spatialHour.value) {
+  elements.spatialTimelineValue.textContent = `+${Number(value)} hours`;
 }
 
 function renderMetadata(ids) {
@@ -231,6 +247,7 @@ setLocation(activeLocation);
 renderCatalog();
 renderSpatialModelOptions();
 elements.spatialModel.value = 'aigfs';
+renderSpatialRunOptions(elements.spatialModel.value);
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;
 elements.chartUnits.textContent = currentVariable().unit;
@@ -251,16 +268,37 @@ viewer = createModelViewer({
   sourceNoteElement: elements.spatialSourceNote,
   legendUnitElement: elements.spatialLegendUnit,
   legendLabelsElement: elements.spatialLegendLabels,
+  runLabelElement: elements.spatialRunLabel,
+  validTimeElement: elements.spatialValidTime,
+  coverageElement: elements.spatialCoverage,
+  resolutionElement: elements.spatialResolution,
+  runNoteElement: elements.spatialRunNote,
+  timelineScaleElement: elements.spatialTimelineScale,
+  timelineValueElement: elements.spatialTimelineValue,
+  hourInputElement: elements.spatialHour,
   locationElement: elements.locationName,
   initialModel: elements.spatialModel.value
 });
-elements.spatialModel.addEventListener('change', () => viewer?.setModel(elements.spatialModel.value));
+elements.spatialModel.addEventListener('change', () => {
+  renderSpatialRunOptions(elements.spatialModel.value);
+  viewer?.setModel(elements.spatialModel.value);
+});
+elements.spatialRun.addEventListener('change', () => viewer?.setRun(elements.spatialRun.value));
 elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));
-elements.spatialHour.addEventListener('input', () => viewer?.setHour(elements.spatialHour.value));
+elements.spatialHour.addEventListener('input', () => {
+  updateTimelineValue(elements.spatialHour.value);
+  viewer?.setHour(elements.spatialHour.value);
+});
 elements.spatialRegion.addEventListener('change', () => viewer?.setRegion(elements.spatialRegion.value));
 elements.spatialOpacity.addEventListener('input', () => viewer?.setOpacity?.(elements.spatialOpacity.value));
-elements.spatialPrev.addEventListener('click', () => { const value = Math.max(0, Number(elements.spatialHour.value) - 3); elements.spatialHour.value = String(value); viewer?.setHour(value); });
-elements.spatialNext.addEventListener('click', () => { const value = Math.min(24, Number(elements.spatialHour.value) + 3); elements.spatialHour.value = String(value); viewer?.setHour(value); });
+elements.spatialPrev.addEventListener('click', () => { const value = Math.max(0, Number(elements.spatialHour.value) - Number(elements.spatialHour.step || 3)); elements.spatialHour.value = String(value); updateTimelineValue(value); viewer?.setHour(value); });
+elements.spatialNext.addEventListener('click', () => { const value = Math.min(Number(elements.spatialHour.max || 72), Number(elements.spatialHour.value) + Number(elements.spatialHour.step || 3)); elements.spatialHour.value = String(value); updateTimelineValue(value); viewer?.setHour(value); });
+document.querySelectorAll('[data-quick-hour]').forEach((button) => button.addEventListener('click', () => {
+  const value = Math.min(Number(elements.spatialHour.max || 72), Number(button.dataset.quickHour));
+  elements.spatialHour.value = String(value);
+  updateTimelineValue(value);
+  viewer?.setHour(value);
+}));
 elements.spatialPlay.addEventListener('click', () => {
   if (stopSpatialPlayback) {
     stopSpatialPlayback();
@@ -269,7 +307,8 @@ elements.spatialPlay.addEventListener('click', () => {
     return;
   }
   elements.spatialPlay.textContent = 'Pause';
-  stopSpatialPlayback = viewer?.play({ onFrame: (frame) => { elements.spatialHour.value = String(frame); } }) || null;
+  stopSpatialPlayback = viewer?.play({ onFrame: (frame) => { elements.spatialHour.value = String(frame); updateTimelineValue(frame); } }) || null;
 });
 
+updateTimelineValue();
 loadModels();

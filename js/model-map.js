@@ -1,5 +1,6 @@
 import { Map as MapLibreMap, Marker, NavigationControl } from '../assets/vendor/maplibre-gl.mjs';
 import { MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
+import { formatValidTime, getLiveRunOption, getRunOptions, validTimeFromLocations } from './model-run.js?v=20261229-model-runs-1';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -7,6 +8,8 @@ const NDFD_IMAGE_LAYERS = new Map([[0, 8], [3, 12], [6, 16], [9, 20], [12, 24], 
 const GRID_BATCH_SIZE = 256;
 const GRID_REQUEST_GAP_MS = 350;
 const MODEL_FIELD_CACHE_TTL_MS = 15 * 60 * 1000;
+const LIVE_MODEL_HORIZON_HOURS = 72;
+const LIVE_MODEL_STEP_HOURS = 3;
 const NDFD_SOURCE_ID = 'snezweather-ndfd-temperature';
 const NDFD_LAYER_ID = 'snezweather-ndfd-temperature-layer';
 const modelFieldCache = new Map();
@@ -14,10 +17,18 @@ let gridRequestTail = Promise.resolve();
 let nextGridRequestAt = 0;
 
 const REGIONS = {
+  lower48: {
+    label: 'Lower 48',
+    bounds: [[24.396308, -124.848974], [49.384358, -66.885444]],
+    // A national overview is intentionally lighter than a regional detail
+    // field. It keeps the first load usable while preserving the geographic
+    // context; regional presets provide denser samples when zoomed in.
+    gridStep: 1.5
+  },
   northeast: {
     label: 'Northeast U.S.',
     bounds: [[36.4, -82.5], [47.8, -64.2]],
-    gridStep: 1
+    gridStep: .75
   },
   'southern-new-england': {
     label: 'Southern New England',
@@ -139,11 +150,9 @@ function modelLabel(modelId) {
   return SUPPORTED_MAP_MODELS.find((model) => model.id === modelId)?.label || modelId;
 }
 
-function createGrid(regionId, modelId = '') {
-  const constrainedRegion = regionId === 'northeast' && ['rrfs', 'nbm'].includes(modelId)
-    ? 'southern-new-england'
-    : regionId;
-  const region = REGIONS[constrainedRegion] || REGIONS.northeast;
+function createGrid(regionId) {
+  const constrainedRegion = REGIONS[regionId] ? regionId : 'lower48';
+  const region = REGIONS[constrainedRegion];
   const [[south, west], [north, east]] = region.bounds;
   const rows = Math.round((north - south) / region.gridStep) + 1;
   const columns = Math.round((east - west) / region.gridStep) + 1;
@@ -254,7 +263,7 @@ function requestUrl(model, fields, points) {
     longitude: points.map((point) => point.lon.toFixed(4)).join(','),
     models: model.apiModel,
     hourly: fields.join(','),
-    forecast_hours: '25',
+    forecast_hours: String(LIVE_MODEL_HORIZON_HOURS + 1),
     timezone: 'America/New_York',
     timeformat: 'unixtime',
     temperature_unit: 'fahrenheit',
@@ -573,9 +582,15 @@ export function getModelMapOptions() {
   return SUPPORTED_MAP_MODELS.map(({ id, label }) => ({ id, label }));
 }
 
+export function getModelRunOptions(modelId = '') {
+  return getRunOptions(modelId);
+}
+
 export function createModelViewer({
   mapElement, statusElement, timeElement, titleElement, sourceNoteElement,
-  legendUnitElement, legendLabelsElement, initialModel = 'ndfd'
+  legendUnitElement, legendLabelsElement, runLabelElement, validTimeElement,
+  coverageElement, resolutionElement, runNoteElement, timelineScaleElement,
+  timelineValueElement, hourInputElement, initialModel = 'ndfd'
 }) {
   if (!mapElement) {
     statusElement.textContent = 'Interactive map library could not be loaded.';
@@ -585,8 +600,8 @@ export function createModelViewer({
   const map = new MapLibreMap({
     container: mapElement,
     style: mapStyle(),
-    center: [-74, 42.5],
-    zoom: 5,
+    center: [-96, 38],
+    zoom: 3.65,
     minZoom: 3,
     maxZoom: 10,
     dragRotate: false,
@@ -596,14 +611,15 @@ export function createModelViewer({
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   const renderer = new ScientificCanvasRenderer(map);
   let marker = null;
-  let currentHour = 3;
-  let currentRegion = 'northeast';
+  let currentHour = 0;
+  let currentRegion = 'lower48';
   let currentModel = SUPPORTED_MAP_MODELS.some((model) => model.id === initialModel) ? initialModel : 'ndfd';
   let currentProduct = 'temperature';
   let requestToken = 0;
   let activeRequestController = null;
   let fieldDataKey = '';
   let fieldData = null;
+  let currentRun = getLiveRunOption(currentModel);
   let resolveMapReady;
   const mapReady = new Promise((resolve) => { resolveMapReady = resolve; });
 
@@ -615,10 +631,14 @@ export function createModelViewer({
     const labels = [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
     legendLabelsElement.innerHTML = labels.map((value) => `<span>${field.decimals ? Number(value).toFixed(field.decimals) : Math.round(value)}</span>`).join('');
     legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${field.colors.join(', ')})`;
+    if (runLabelElement) runLabelElement.textContent = currentRun.issueLabel;
+    if (runNoteElement) runNoteElement.textContent = currentRun.note;
+    if (coverageElement) coverageElement.textContent = REGIONS[currentRegion].label;
+    if (resolutionElement) resolutionElement.textContent = `${REGIONS[currentRegion].gridStep}° browser field`;
     if (sourceNoteElement) {
       sourceNoteElement.innerHTML = currentModel === 'ndfd'
-        ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. The official raster path is retained for the 2 m temperature product.'
-        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The viewer requests a regular ${REGIONS[currentRegion].gridStep}° field across the region, then interpolates the returned model-grid samples in Canvas. Upper-air products include contours and wind vectors where the provider returns those fields.`;
+        ? 'Source: <a href="https://www.weather.gov/gis/ndfd_metadata.html" target="_blank" rel="noopener">National Weather Service NDFD</a>. This official raster path is available for 2 m temperature; the NDFD service does not expose a fixed cycle manifest to this browser viewer.'
+        : `Source: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> ${label}. The browser requests a regular ${REGIONS[currentRegion].gridStep}° field for the selected geographic preset and renders the returned model-grid samples. This is a live provider pathway, not a raw GRIB2 download; fixed run selection arrives with the reviewed artifact manifest.`;
     }
     mapElement.classList.remove('model-map--sampled-grid');
   }
@@ -638,8 +658,24 @@ export function createModelViewer({
     renderer.clear();
   }
 
-  function setReadout(field, hour, label = modelLabel(currentModel)) {
-    timeElement.textContent = `Forecast hour +${hour}`;
+  function setTimeline(maxHour = LIVE_MODEL_HORIZON_HOURS, step = LIVE_MODEL_STEP_HOURS) {
+    if (hourInputElement) {
+      hourInputElement.min = '0';
+      hourInputElement.max = String(maxHour);
+      hourInputElement.step = String(step);
+      hourInputElement.value = String(Math.min(currentHour, maxHour));
+    }
+    if (timelineScaleElement) {
+      const marks = maxHour <= 24 ? [0, 6, 12, 18, 24] : [0, 24, 48, 72];
+      timelineScaleElement.innerHTML = marks.map((value) => `<span>+${value}h</span>`).join('');
+    }
+    currentHour = Math.min(currentHour, maxHour);
+    if (timelineValueElement) timelineValueElement.textContent = `+${currentHour} hours`;
+  }
+
+  function setReadout(field, hour, label = modelLabel(currentModel), validTime = null) {
+    timeElement.textContent = validTime === null ? `Forecast hour +${hour}` : `Valid ${formatValidTime(validTime)} · +${hour}h`;
+    if (validTimeElement) validTimeElement.textContent = validTime === null ? `Forecast hour +${hour}` : formatValidTime(validTime);
     statusElement.textContent = `${label} · ${field.label} · +${hour}h`;
   }
 
@@ -647,11 +683,12 @@ export function createModelViewer({
     await mapReady;
     const field = FIELD_CONFIG[currentProduct] || FIELD_CONFIG.temperature;
     currentHour = Number(hour);
+    setTimeline(24, 3);
     updateTitle();
     clearLayers();
     if (currentProduct !== 'temperature') {
       statusElement.textContent = 'NWS / NDFD currently provides only the 2 m temperature map. Select a numerical model for this product.';
-      timeElement.textContent = `Forecast hour +${currentHour}`;
+      setReadout(field, currentHour, 'NWS / NDFD');
       return;
     }
     const layerId = NDFD_IMAGE_LAYERS.get(currentHour) || NDFD_IMAGE_LAYERS.get(3);
@@ -677,7 +714,8 @@ export function createModelViewer({
   function renderModelField(grid, locations, field, model, hour) {
     renderer.setData(grid, locations, field, hour);
     const coverageNote = grid.regionId === currentRegion ? '' : ` · ${grid.region.label} coverage`;
-    setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length}-point field`);
+    setTimeline(LIVE_MODEL_HORIZON_HOURS, LIVE_MODEL_STEP_HOURS);
+    setReadout(field, hour, `${model.label}${coverageNote} · ${grid.points.length}-point field`, validTimeFromLocations(locations, hour));
   }
 
   async function updateModelField(hour = currentHour) {
@@ -695,7 +733,7 @@ export function createModelViewer({
     activeRequestController?.abort();
     const controller = new AbortController();
     activeRequestController = controller;
-    const grid = createGrid(currentRegion, currentModel);
+    const grid = createGrid(currentRegion);
     const cacheKey = fieldCacheKey(model, field, grid);
     const cached = getCachedModelField(cacheKey);
     if (grid.regionId !== currentRegion) map.fitBounds(mapBounds(grid.region.bounds), { padding: 20, duration: 0 });
@@ -708,7 +746,7 @@ export function createModelViewer({
       if (activeRequestController === controller) activeRequestController = null;
       return;
     }
-    statusElement.textContent = `Loading ${model.label} ${field.label} on a ${grid.points.length}-point field (one request at a time)…`;
+    statusElement.textContent = `Loading ${model.label} ${field.label} on the ${grid.region.label} ${grid.points.length}-point field…`;
     try {
       const locations = await fetchGridData(model, field, grid, controller.signal, (batch, total) => {
         if (token === requestToken) statusElement.textContent = `Loading ${model.label} ${field.label} · request ${batch} of ${total}…`;
@@ -744,7 +782,7 @@ export function createModelViewer({
   }
 
   map.on('load', () => {
-    map.fitBounds(mapBounds(REGIONS.northeast.bounds), { padding: 20, duration: 0 });
+    map.fitBounds(mapBounds(REGIONS.lower48.bounds), { padding: 20, duration: 0 });
     resolveMapReady(map);
     updateMarker();
     updateTitle();
@@ -767,6 +805,7 @@ export function createModelViewer({
     setModel(modelId) {
       if (!SUPPORTED_MAP_MODELS.some((model) => model.id === modelId)) return;
       currentModel = modelId;
+      currentRun = getLiveRunOption(currentModel);
       fieldData = null;
       updateField(currentHour);
     },
@@ -777,7 +816,7 @@ export function createModelViewer({
       updateField(currentHour);
     },
     setRegion(regionId) {
-      currentRegion = REGIONS[regionId] ? regionId : 'northeast';
+      currentRegion = REGIONS[regionId] ? regionId : 'lower48';
       fieldData = null;
       map.fitBounds(mapBounds(REGIONS[currentRegion].bounds), { padding: 20, duration: 0 });
       updateField(currentHour);
@@ -788,13 +827,22 @@ export function createModelViewer({
     },
     play({ onFrame } = {}) {
       let frame = currentHour;
+      const maxHour = currentModel === 'ndfd' ? 24 : LIVE_MODEL_HORIZON_HOURS;
       const timer = window.setInterval(() => {
-        frame = frame >= 24 ? 0 : frame + 3;
+        frame = frame >= maxHour ? 0 : frame + LIVE_MODEL_STEP_HOURS;
         updateField(frame);
         onFrame?.(frame);
-        if (frame === 0) window.clearInterval(timer);
       }, 1300);
       return () => window.clearInterval(timer);
+    },
+    setRun(runId) {
+      if (runId !== currentRun.id) return;
+      currentRun = getLiveRunOption(currentModel);
+      updateTitle();
+      updateField(currentHour);
+    },
+    getTimeline() {
+      return { maxHour: currentModel === 'ndfd' ? 24 : LIVE_MODEL_HORIZON_HOURS, step: LIVE_MODEL_STEP_HOURS };
     },
     resize() {
       map.resize();

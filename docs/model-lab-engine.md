@@ -2,16 +2,18 @@
 
 ## Current browser implementation
 
-The static Model Lab has two deliberately separate paths, both now mounted on the locally vendored MapLibre map shell:
+The static Model Lab has two deliberately separate paths, both mounted on the locally vendored MapLibre map shell:
 
 1. **NWS/NDFD official raster:** the NDFD temperature MapServer remains the official 2 m temperature layer.
 2. **Live model-field renderer:** GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM are requested through the explicit Open-Meteo model selector. The browser requests a regular regional grid, then uses Canvas to render a continuous color field, labeled contours, and wind vectors. The point comparison chart continues to use the existing normalized provider adapters.
 
 The live browser path is an operational model-field visualization, but it is not a claim that the browser downloaded the original GRIB2 file. Open-Meteo returns model-derived values at the requested coordinates and documents that some fields are interpolated or model-dependent. The interface says this plainly in its source note.
 
-The grid loader intentionally trades a little spatial density for reliability in a public browser. Northeast fields use a 1° grid and Southern New England uses a 0.5° grid, keeping each normal field load within one compact multi-location request. A new model or product selection cancels the prior load, and completed fields are cached in memory for fifteen minutes. This avoids a burst of parallel requests when a visitor changes controls and gives the viewer a clear rate-limit message if the public endpoint is temporarily unavailable. MapLibre is the interaction/rendering shell, not a claim that the current browser path is already a GRIB2 tile backend.
+The grid loader intentionally trades a little spatial density for reliability in a public browser. The default Lower 48 overview uses a 1.5° browser field, the Northeast preset uses 0.75°, and Southern New England uses 0.5°. This makes the national view useful without firing a large burst of public requests; regional presets provide denser samples when the user wants local detail. A new model or product selection cancels the prior load, and completed fields are cached in memory for fifteen minutes. MapLibre is the interaction/rendering shell, not a claim that the current browser path is already a GRIB2 tile backend.
 
-The next model-engine increment is intentionally split: the browser contract is now ready for a model-run manifest and georeferenced artifacts, while the current live provider remains available for review. A future manifest can replace the Open-Meteo grid adapter without changing the map controls, timeline, legend, or location marker.
+The next increment is now model-run/time centric in the user interface. The viewer exposes a provider-managed latest run, an explicit valid time, forecast-hour slider, quick time jumps, and continuous playback through the loaded field. It deliberately does not fabricate a cycle timestamp: Open-Meteo's browser response is a live model adapter rather than a fixed raw-run artifact. The run selector is therefore ready for a reviewed manifest-backed catalog, but currently contains only “Latest available.”
+
+The browser contract is now ready for a model-run manifest and georeferenced artifacts: `runId`, issue/cycle label, valid time, model, product, geographic coverage, resolution, source, and artifact URL can replace the live adapter without changing the map controls, timeline, legend, or location marker. A fixed-cycle artifact is still the required next data-engine milestone for professional model-map output.
 
 ## Local GRIB2 product pipeline
 

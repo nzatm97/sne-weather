@@ -45,6 +45,7 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 - Radar playback keeps a bounded active/adjacent-frame cache (two frames ahead, one behind by default) and uses MapLibre WebGL layers rather than requesting a new full image for each step.
 - Radar tiles use nearest-neighbor resampling. The source is a quality-controlled MRMS composite grid, not native station Level-II data; higher-fidelity station products remain a separate decoder phase.
 - Model Lab now uses the same locally vendored MapLibre map shell as Radar. Its live field values remain an explicit Open-Meteo/browser pathway until a reviewed GRIB2-backed product is available.
+- Model Lab now defaults to a Lower 48 coverage preset and exposes a run/valid-time strip, forecast-hour slider, quick time jumps, and playback. “Latest available” is intentionally labeled provider-managed until a fixed-cycle model-run manifest is connected; no cycle timestamp is fabricated in the browser.
 
 ## Data and hosting constraints
 
