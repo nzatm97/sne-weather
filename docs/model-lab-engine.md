@@ -25,13 +25,15 @@ reviewed schema-2 manifest is present. The run selector, valid-time strip,
 forecast-hour slider, playback, and product selection then operate on fixed
 GRIB2-derived frames. Each frame carries its valid time and geographic bounds;
 MapLibre displays it as a nearest-neighbor image overlay and keeps a small
-adjacent-frame browser cache. Reviewed frames retain the Cartopy coastline,
-state, and border context from the scientific renderer. The Model Lab uses the
-interactive basemap only for place labels and suppresses competing line/fill
-geometry beneath the model domain, preventing a second boundary dataset from
-creating apparent offsets. If no manifest is published, the same controls
-continue through the explicit provider-managed live adapter. The browser does
-not invent a cycle timestamp or silently substitute live values for a selected
+adjacent-frame browser cache. Scientific frames are rendered without baked
+Cartopy geography. The catalog publishes one WGS84
+`cartopy-boundaries.geojson` asset extracted from Cartopy/Natural Earth;
+MapLibre draws that linework above the field and below its place labels. This
+keeps coastlines, state boundaries, the location marker, and labels in the
+same browser projection instead of enlarging a low-resolution line image with
+the model field. If no manifest is published, the same controls continue
+through the explicit provider-managed live adapter. The browser does not
+invent a cycle timestamp or silently substitute live values for a selected
 fixed run that lacks the requested product.
 
 ## Local GRIB2 product pipeline
@@ -84,8 +86,11 @@ python3 tools/run_model_pipeline.py \
 
 The wrapper stages the current catalog, invokes the renderer, runs the
 validator, and atomically swaps the validated catalog into place. The
-validator checks schema, run/product/frame metadata, PNG signatures, valid
-times, geographic bounds, duplicate forecast hours, safe frame paths, and
+The default pipeline mode publishes scientific-only frames plus the shared
+vector boundary asset. Use `--with-map-context` only when a standalone PNG
+needs its own geography. The validator checks schema, run/product/frame
+metadata, PNG signatures, valid times, geographic bounds, duplicate forecast
+hours, safe frame paths, and
 confirms that raw GRIB2 files were not copied into the website-facing
 directory. This is the pipeline foundation for later automation: scheduling
 and external storage remain separate decisions and are not enabled by the

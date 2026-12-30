@@ -27,6 +27,12 @@ const MODEL_DOMAIN_FILL_SOURCE_ID = 'snezweather-model-domain-fill';
 const MODEL_DOMAIN_FILL_LAYER_ID = 'snezweather-model-domain-fill-layer';
 const MODEL_DOMAIN_MASK_SOURCE_ID = 'snezweather-model-domain-mask';
 const MODEL_DOMAIN_MASK_LAYER_ID = 'snezweather-model-domain-mask-layer';
+const MODEL_BOUNDARIES_SOURCE_ID = 'snezweather-model-cartopy-boundaries';
+const MODEL_BOUNDARY_LAYER_IDS = [
+  'snezweather-model-cartopy-coastline',
+  'snezweather-model-cartopy-state',
+  'snezweather-model-cartopy-border'
+];
 const MODEL_BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const modelFieldCache = new Map();
 let gridRequestTail = Promise.resolve();
@@ -729,6 +735,51 @@ export function createModelViewer({
     }
   }
 
+  function vectorContextActive() {
+    return currentRun?.sourceMode === 'artifact'
+      && (currentRun?.renderContext === 'scientific-only' || artifactManifest?.renderContext === 'scientific-only');
+  }
+
+  function updateBoundaryVisibility() {
+    const visibility = vectorContextActive() ? 'visible' : 'none';
+    MODEL_BOUNDARY_LAYER_IDS.forEach((layerId) => {
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, 'visibility', visibility);
+    });
+  }
+
+  function ensureCartopyBoundaryLayers() {
+    if (!vectorContextActive() || map.getSource(MODEL_BOUNDARIES_SOURCE_ID)) {
+      updateBoundaryVisibility();
+      return;
+    }
+    const asset = artifactManifest?.boundaryAsset;
+    if (!asset) return;
+    const url = resolveArtifactUrl(asset, artifactManifest?.manifestUrl);
+    map.addSource(MODEL_BOUNDARIES_SOURCE_ID, { type: 'geojson', data: url });
+    const commonPaint = {
+      'line-color': '#173047',
+      'line-opacity': .88,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 3, .55, 5, .9, 8, 1.5, 10, 2.1]
+    };
+    [
+      ['snezweather-model-cartopy-coastline', 'coastline', {
+        ...commonPaint,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 3, .8, 5, 1.25, 8, 2, 10, 2.7]
+      }],
+      ['snezweather-model-cartopy-state', 'state', commonPaint],
+      ['snezweather-model-cartopy-border', 'border', { ...commonPaint, 'line-dasharray': [2, 1] }]
+    ].forEach(([id, kind, paint]) => {
+      addLayerBelowLabels({
+        id,
+        type: 'line',
+        source: MODEL_BOUNDARIES_SOURCE_ID,
+        filter: ['==', ['get', 'kind'], kind],
+        paint
+      });
+    });
+    updateBoundaryVisibility();
+  }
+
   function currentDomainBounds() {
     if (currentRun?.sourceMode === 'artifact' && Array.isArray(currentRun.bounds)) {
       const [west, south, east, north] = currentRun.bounds.map(Number);
@@ -785,6 +836,7 @@ export function createModelViewer({
   function clearLayers() {
     if (map.getLayer(NDFD_LAYER_ID)) map.setLayoutProperty(NDFD_LAYER_ID, 'visibility', 'none');
     if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
+    updateBoundaryVisibility();
     renderer.clear();
   }
 
@@ -871,6 +923,9 @@ export function createModelViewer({
       map.setPaintProperty(ARTIFACT_LAYER_ID, 'raster-opacity', currentOpacity);
     }
     preloadArtifactFrames(timeline.frames, frame);
+    // Add after the image layer so authoritative WGS84 geography sits above
+    // the scientific raster but remains below the basemap's place labels.
+    ensureCartopyBoundaryLayers();
     setReadout(
       field,
       frame.forecastHour,

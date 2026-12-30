@@ -20,8 +20,9 @@ Examples:
       --model-id gfs --cycle "2026-12-29 12Z"
 
 The output is a schema-2 manifest plus transparent Lower 48 PNG frames. The
-manifest is intentionally static so the browser can later consume the same
-contract from GitHub Pages, object storage, or another approved data backend.
+recommended mode keeps scientific fields separate from geography: Cartopy /
+Natural Earth linework is written once as WGS84 GeoJSON and drawn by MapLibre,
+so the field, location marker, labels, and boundaries share one projection.
 Raw GRIB2 files are never copied into the website output.
 """
 
@@ -35,6 +36,8 @@ import shutil
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from cartopy_boundaries import write_cartopy_boundaries
 
 
 MODEL_BOUNDS = {
@@ -95,7 +98,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--scientific-only",
         action="store_true",
-        help="Omit Cartopy coastlines, states, and borders; the default keeps the scientific map context in each frame",
+        help="Omit Cartopy coastlines, states, and borders from each frame (recommended for MapLibre)",
     )
     return parser.parse_args()
 
@@ -123,9 +126,20 @@ def open_grib(xr, path: Path):
     try:
         return xr.open_dataset(path, engine="cfgrib", backend_kwargs={"indexpath": ""})
     except Exception as exc:  # cfgrib raises several backend-specific exception types.
-        raise SystemExit(
-            f"Could not open {path} with cfgrib. Confirm that the file is GRIB2 and that ecCodes is installed.\n{exc}"
-        ) from exc
+        if "multiple values for unique key" not in str(exc):
+            raise SystemExit(
+                f"Could not open {path} with cfgrib. Confirm that the file is GRIB2 and that ecCodes is installed.\n{exc}"
+            ) from exc
+        try:
+            import cfgrib
+            datasets = cfgrib.open_datasets(path, backend_kwargs={"indexpath": ""})
+            if not datasets:
+                raise RuntimeError("cfgrib returned no GRIB message groups")
+            return xr.merge(datasets, compat="override", join="outer")
+        except Exception as grouped_exc:
+            raise SystemExit(
+                f"Could not merge the GRIB2 message groups in {path}.\n{grouped_exc}"
+            ) from grouped_exc
 
 
 def find_var(dataset, names: tuple[str, ...]):
@@ -440,11 +454,15 @@ def main():
     files = input_files(args.input)
     plt, np, xr, ccrs, cfeature = require_scientific_stack()
     args.output.mkdir(parents=True, exist_ok=True)
+    write_cartopy_boundaries(args.output / "cartopy-boundaries.geojson", cfeature)
 
     model_id = slug(args.model_id or args.model)
     model_label = args.model_label or ("GFS" if model_id == "gfs" else args.model)
     cycle_dt = parse_cycle(args.cycle)
-    run_id = slug(f"{model_id}-{args.cycle}" if args.cycle else f"{model_id}-local-run")
+    run_id = slug(
+        f"{model_id}-{cycle_dt.strftime('%Y-%m-%d-%HZ')}"
+        if cycle_dt else f"{model_id}-local-run"
+    )
     run_dir = args.output / run_id
     staging_dir = Path(tempfile.mkdtemp(prefix=f".{run_id}.", dir=args.output))
     product_frames = {product_id: [] for product_id in PRODUCTS}
@@ -506,6 +524,8 @@ def main():
         "projection": "WebMercator",
         "renderProjection": "EPSG:3857",
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
+        "boundaryAsset": "cartopy-boundaries.geojson",
+        "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "products": products,
     }
@@ -515,7 +535,15 @@ def main():
         try:
             prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             if float(prior_manifest.get("schema", 0)) >= 2 and isinstance(prior_manifest.get("runs"), list):
-                prior_runs = [item for item in prior_manifest["runs"] if item.get("id") != run_id]
+                prior_runs = [
+                    item for item in prior_manifest["runs"]
+                    if item.get("id") != run_id
+                    and not (
+                        cycle_dt
+                        and item.get("modelId") == model_id
+                        and item.get("issueTime") == cycle_dt.isoformat()
+                    )
+                ]
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             prior_runs = []
     manifest = {
@@ -529,6 +557,8 @@ def main():
         "projection": "WebMercator",
         "renderProjection": "EPSG:3857",
         "renderContext": "scientific-only" if args.scientific_only else "cartopy-boundaries",
+        "boundaryAsset": "cartopy-boundaries.geojson",
+        "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }
     atomic_write_json(manifest_path, manifest)

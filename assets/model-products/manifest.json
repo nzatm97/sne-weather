@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generatedAt": "2026-12-30T04:24:47.912095+00:00",
+  "generatedAt": "2026-12-30T16:02:06.981475+00:00",
   "modelId": "gfs",
   "modelLabel": "GFS 0.25\u00b0",
   "coverage": "Lower 48",
@@ -10,14 +10,20 @@
     -66.885444,
     49.384358
   ],
+  "crs": "EPSG:4326",
+  "projection": "WebMercator",
+  "renderProjection": "EPSG:3857",
+  "renderContext": "scientific-only",
+  "boundaryAsset": "cartopy-boundaries.geojson",
+  "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
   "runs": [
     {
-      "id": "gfs-2026-12-29-18-00z",
+      "id": "gfs-2026-12-29-18z",
       "modelId": "gfs",
       "modelLabel": "GFS 0.25\u00b0",
-      "label": "2026-12-29 18:00Z",
-      "runLabel": "2026-12-29 18:00Z",
-      "cycle": "2026-12-29 18:00Z",
+      "label": "2026-12-29 18Z",
+      "runLabel": "2026-12-29 18Z",
+      "cycle": "2026-12-29 18Z",
       "issueTime": "2026-12-29T18:00:00+00:00",
       "source": "Local NOAA/NCEP GRIB2 input",
       "sourceFiles": [
@@ -29,6 +35,12 @@
       ],
       "coverage": "Lower 48",
       "resolution": "Native GRIB2 grid rendered to georeferenced frame",
+      "crs": "EPSG:4326",
+      "projection": "WebMercator",
+      "renderProjection": "EPSG:3857",
+      "renderContext": "scientific-only",
+      "boundaryAsset": "cartopy-boundaries.geojson",
+      "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
       "bounds": [
         -124.848974,
         24.396308,
@@ -44,72 +56,57 @@
             {
               "forecastHour": 0,
               "validTime": "2026-12-29T18:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature-f000.png",
+              "src": "gfs-2026-12-29-18z/temperature-f000.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 3,
               "validTime": "2026-12-29T21:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature-f003.png",
+              "src": "gfs-2026-12-29-18z/temperature-f003.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 6,
               "validTime": "2026-12-30T00:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature-f006.png",
+              "src": "gfs-2026-12-29-18z/temperature-f006.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 9,
               "validTime": "2026-12-30T03:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature-f009.png",
+              "src": "gfs-2026-12-29-18z/temperature-f009.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 12,
               "validTime": "2026-12-30T06:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature-f012.png",
+              "src": "gfs-2026-12-29-18z/temperature-f012.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             }
           ]
         },
@@ -121,72 +118,57 @@
             {
               "forecastHour": 0,
               "validTime": "2026-12-29T18:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f000.png",
+              "src": "gfs-2026-12-29-18z/temperature850hPa-f000.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 3,
               "validTime": "2026-12-29T21:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f003.png",
+              "src": "gfs-2026-12-29-18z/temperature850hPa-f003.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 6,
               "validTime": "2026-12-30T00:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f006.png",
+              "src": "gfs-2026-12-29-18z/temperature850hPa-f006.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 9,
               "validTime": "2026-12-30T03:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f009.png",
+              "src": "gfs-2026-12-29-18z/temperature850hPa-f009.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 12,
               "validTime": "2026-12-30T06:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/temperature850hPa-f012.png",
+              "src": "gfs-2026-12-29-18z/temperature850hPa-f012.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             }
           ]
         },
@@ -198,72 +180,57 @@
             {
               "forecastHour": 0,
               "validTime": "2026-12-29T18:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/height500hPa-f000.png",
+              "src": "gfs-2026-12-29-18z/height500hPa-f000.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 3,
               "validTime": "2026-12-29T21:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/height500hPa-f003.png",
+              "src": "gfs-2026-12-29-18z/height500hPa-f003.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 6,
               "validTime": "2026-12-30T00:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/height500hPa-f006.png",
+              "src": "gfs-2026-12-29-18z/height500hPa-f006.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 9,
               "validTime": "2026-12-30T03:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/height500hPa-f009.png",
+              "src": "gfs-2026-12-29-18z/height500hPa-f009.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 12,
               "validTime": "2026-12-30T06:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/height500hPa-f012.png",
+              "src": "gfs-2026-12-29-18z/height500hPa-f012.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             }
           ]
         },
@@ -275,82 +242,185 @@
             {
               "forecastHour": 0,
               "validTime": "2026-12-29T18:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/pressureMsl-f000.png",
+              "src": "gfs-2026-12-29-18z/pressureMsl-f000.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 3,
               "validTime": "2026-12-29T21:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/pressureMsl-f003.png",
+              "src": "gfs-2026-12-29-18z/pressureMsl-f003.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 6,
               "validTime": "2026-12-30T00:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/pressureMsl-f006.png",
+              "src": "gfs-2026-12-29-18z/pressureMsl-f006.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 9,
               "validTime": "2026-12-30T03:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/pressureMsl-f009.png",
+              "src": "gfs-2026-12-29-18z/pressureMsl-f009.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
             },
             {
               "forecastHour": 12,
               "validTime": "2026-12-30T06:00:00+00:00",
-              "src": "gfs-2026-12-29-18-00z/pressureMsl-f012.png",
+              "src": "gfs-2026-12-29-18z/pressureMsl-f012.png",
               "bbox": [
                 -124.848974,
                 24.396308,
                 -66.885444,
                 49.384358
-              ],
-              "crs": "EPSG:4326",
-              "projection": "WebMercator",
-              "renderProjection": "EPSG:3857"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "humidity700hPa",
+          "title": "700-hPa relative humidity, heights, and wind",
+          "unit": "%",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/humidity700hPa-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/humidity700hPa-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/humidity700hPa-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/humidity700hPa-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/humidity700hPa-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            }
+          ]
+        },
+        {
+          "id": "windSpeed300hPa",
+          "title": "300-hPa wind speed, heights, and wind",
+          "unit": "mph",
+          "frames": [
+            {
+              "forecastHour": 0,
+              "validTime": "2026-12-29T18:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/windSpeed300hPa-f000.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 3,
+              "validTime": "2026-12-29T21:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/windSpeed300hPa-f003.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 6,
+              "validTime": "2026-12-30T00:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/windSpeed300hPa-f006.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 9,
+              "validTime": "2026-12-30T03:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/windSpeed300hPa-f009.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
+            },
+            {
+              "forecastHour": 12,
+              "validTime": "2026-12-30T06:00:00+00:00",
+              "src": "gfs-2026-12-29-18z/windSpeed300hPa-f012.png",
+              "bbox": [
+                -124.848974,
+                24.396308,
+                -66.885444,
+                49.384358
+              ]
             }
           ]
         }
-      ],
-      "crs": "EPSG:4326",
-      "projection": "WebMercator",
-      "renderProjection": "EPSG:3857"
+      ]
     }
-  ],
-  "crs": "EPSG:4326",
-  "projection": "WebMercator",
-  "renderProjection": "EPSG:3857"
+  ]
 }

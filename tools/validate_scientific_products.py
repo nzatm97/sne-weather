@@ -68,6 +68,30 @@ def main() -> int:
             schema = 0
         if schema < 2:
             fail(errors, "Manifest schema must be 2 or newer.")
+        boundary_asset = manifest.get("boundaryAsset")
+        if boundary_asset:
+            if not isinstance(boundary_asset, str) or not boundary_asset:
+                fail(errors, "Manifest boundaryAsset must be a non-empty relative path.")
+            else:
+                boundary_path = (root / boundary_asset).resolve()
+                try:
+                    boundary_path.relative_to(root)
+                except ValueError:
+                    fail(errors, f"Boundary asset escapes product root: {boundary_asset}")
+                else:
+                    try:
+                        boundary = json.loads(boundary_path.read_text(encoding="utf-8"))
+                        features = boundary.get("features") if isinstance(boundary, dict) else None
+                        if boundary.get("type") != "FeatureCollection" or not isinstance(features, list) or not features:
+                            fail(errors, f"Boundary asset is not a non-empty GeoJSON FeatureCollection: {boundary_asset}")
+                        elif any(
+                            not isinstance(feature, dict)
+                            or feature.get("geometry", {}).get("type") not in {"LineString", "MultiLineString"}
+                            for feature in features
+                        ):
+                            fail(errors, f"Boundary asset contains non-line geometry: {boundary_asset}")
+                    except (OSError, json.JSONDecodeError, AttributeError, TypeError) as exc:
+                        fail(errors, f"Could not read boundary asset {boundary_asset}: {exc}")
         runs = manifest.get("runs")
         if not isinstance(runs, list) or not runs:
             fail(errors, "Manifest must contain at least one run.")

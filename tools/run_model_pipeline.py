@@ -17,6 +17,7 @@ operation is performed by this script.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -52,6 +53,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("assets/model-products"), help="Browser-facing catalog root")
     parser.add_argument("--model-id", default="gfs", help="Stable model identifier")
     parser.add_argument("--model-label", default="GFS 0.25°", help="Human-readable model label")
+    parser.add_argument("--with-map-context", action="store_true", help="Keep Cartopy geography baked into each PNG instead of using the MapLibre vector overlay")
     parser.add_argument("--dry-run", action="store_true", help="Print the selected cycle and download URLs without downloading or publishing")
     return parser.parse_args()
 
@@ -239,6 +241,16 @@ def publish_catalog(stage: Path, output: Path) -> None:
             shutil.rmtree(backup)
 
 
+def prune_unreferenced_run_directories(root: Path) -> None:
+    """Keep staged frame directories in lockstep with the validated manifest."""
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    referenced = {str(run.get("id")) for run in manifest.get("runs", []) if run.get("id")}
+    for path in root.iterdir():
+        if path.is_dir() and not path.name.startswith(".") and path.name not in referenced:
+            shutil.rmtree(path)
+
+
 def process_catalog(input_path: Path, output: Path, args: argparse.Namespace, cycle: datetime | None) -> None:
     stage = stage_catalog(output)
     builder = Path(__file__).with_name("build_scientific_products.py")
@@ -252,9 +264,12 @@ def process_catalog(input_path: Path, output: Path, args: argparse.Namespace, cy
             "--model-id", args.model_id,
             "--model-label", args.model_label,
         ]
+        if not args.with_map_context:
+            command.append("--scientific-only")
         if cycle_text:
             command.extend(["--cycle", cycle_text])
         run_checked(command)
+        prune_unreferenced_run_directories(stage)
         run_checked([sys.executable, str(validator), "--root", str(stage)])
         publish_catalog(stage, output)
     finally:

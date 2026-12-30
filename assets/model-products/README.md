@@ -8,10 +8,12 @@ The generator writes:
 - `manifest.json`, schema 2, with model/run/product/frame metadata;
 - explicit `EPSG:4326` geographic bounds plus `EPSG:3857` / Web Mercator render
   metadata for alignment with the MapLibre camera;
-- transparent Lower 48 PNG frames under a run-specific directory. By default,
-  frames retain Cartopy coastlines, state boundaries, and borders as the
-  scientific map context. The Model Lab suppresses conflicting base geometry
-  underneath the frame while keeping interactive labels readable.
+- scientific-only transparent Lower 48 PNG frames under a run-specific
+  directory; and
+- `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
+  and border asset drawn by MapLibre above the field and below place labels.
+  This keeps the scientific raster and interactive geographic context in the
+  same browser projection.
 
 The Model Lab checks for `manifest.json` at page load. When it is present, a
 fixed run uses the published frame URLs, forecast hours, valid times, and
@@ -25,9 +27,9 @@ browser can distinguish a fixed scientific artifact from the live provider
 fallback. Future processing automation can replace this directory with the
 same manifest contract without requiring a Model Lab frontend rewrite.
 
-`--scientific-only` is available when a downstream viewer supplies all
-geography itself. It is not the default for Model Lab frames because the
-Cartopy context is useful scientific information and should remain visible.
+The repeatable pipeline uses scientific-only frames by default for Model Lab.
+Use `--with-map-context` only when a standalone PNG needs Cartopy geography
+baked into the image.
 
 Before a catalog is reviewed for commit, run:
 
