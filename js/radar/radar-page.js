@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js?v=20261229-viewer-controls-1';
+import { CONFIG } from '../config.js?v=20261230-dark-map-labels-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-radar-gl-3';
 import { createRadarMap } from './maplibreRadarMap.js?v=20261229-viewer-controls-1';

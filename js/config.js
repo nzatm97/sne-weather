@@ -14,7 +14,9 @@ export const CONFIG = {
       radarCacheSize: 5,
       // CARTO's no-key dark raster keeps geography legible under the MRMS
       // overlay. The standard OSM layer remains available as a user choice.
-      darkTiles: 'https://{a-d}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+      // The rastertiles path is required for CARTO's labeled Dark Matter
+      // tiles; the shorter path returns no usable map tiles.
+      darkTiles: 'https://{a-d}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png',
       lightTiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       attribution:
         '&copy; OpenStreetMap contributors &copy; CARTO &copy; <a href="https://www.weather.gov/" target="_blank" rel="noopener">NOAA/NWS MRMS</a>'
