@@ -31,6 +31,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -67,6 +68,18 @@ PRODUCTS = {
         "unit": "hPa",
         "level": None,
         "fill": "pressure",
+    },
+    "humidity700hPa": {
+        "title": "700-hPa relative humidity, heights, and wind",
+        "unit": "%",
+        "level": 700,
+        "fill": "humidity",
+    },
+    "windSpeed300hPa": {
+        "title": "300-hPa wind speed, heights, and wind",
+        "unit": "mph",
+        "level": 300,
+        "fill": "wind",
     },
 }
 
@@ -234,11 +247,29 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature):
             if "k" in units or (finite_range(values, np) and finite_range(values, np)[0] > 150):
                 values = (values - 273.15) * 9 / 5 + 32
             ax.contourf(lon_values, lat_values, values, levels=21, cmap="coolwarm", alpha=.9, transform=projection)
-        else:
+        elif config["fill"] == "height":
             if height is None:
                 raise ValueError(f"The GRIB file does not contain geopotential height at {config['level']} hPa.")
             values = to_2d(height, np)
             ax.contourf(lon_values, lat_values, values, levels=21, cmap="PuBuGn", alpha=.9, transform=projection)
+        elif config["fill"] == "humidity":
+            humidity = pressure_slice(find_var(dataset, ("r", "rh", "relative_humidity")), config["level"])
+            if humidity is None:
+                raise ValueError(f"The GRIB file does not contain relative humidity at {config['level']} hPa.")
+            values = np.clip(to_2d(humidity, np), 0, 100)
+            ax.contourf(lon_values, lat_values, values, levels=np.linspace(0, 100, 21), cmap="BrBG", alpha=.9, transform=projection)
+        elif config["fill"] == "wind":
+            if u_wind is None or v_wind is None:
+                raise ValueError(f"The GRIB file does not contain wind components at {config['level']} hPa.")
+            u_values = to_2d(u_wind, np)
+            v_values = to_2d(v_wind, np)
+            values = np.sqrt((u_values ** 2) + (v_values ** 2))
+            units = f"{u_wind.attrs.get('units', '')} {v_wind.attrs.get('units', '')}".lower()
+            if "m s" in units or "m/s" in units:
+                values = values * 2.236936
+            elif "kt" in units or "knot" in units:
+                values = values * 1.150779
+            ax.contourf(lon_values, lat_values, values, levels=21, cmap="magma", alpha=.9, transform=projection)
         if height is not None:
             height_values = to_2d(height, np)
             height_range = finite_range(height_values, np)
@@ -368,11 +399,26 @@ def atomic_write_json(path: Path, payload):
 
 
 def promote_run(staging_dir: Path, run_dir: Path):
-    """Promote completed frame files without exposing a half-written run."""
-    run_dir.mkdir(parents=True, exist_ok=True)
-    for frame_path in staging_dir.iterdir():
-        os.replace(frame_path, run_dir / frame_path.name)
-    staging_dir.rmdir()
+    """Atomically replace a completed run without exposing half-written frames."""
+    backup_dir = None
+    try:
+        if run_dir.exists():
+            backup_dir = Path(tempfile.mkdtemp(prefix=f".{run_dir.name}.backup-", dir=run_dir.parent))
+            backup_dir.rmdir()
+            os.replace(run_dir, backup_dir)
+        os.replace(staging_dir, run_dir)
+    except Exception:
+        if not run_dir.exists() and backup_dir and backup_dir.exists():
+            os.replace(backup_dir, run_dir)
+        raise
+    finally:
+        if backup_dir and backup_dir.exists():
+            for path in backup_dir.iterdir():
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+            backup_dir.rmdir()
 
 
 def main():
@@ -390,21 +436,27 @@ def main():
     product_frames = {product_id: [] for product_id in PRODUCTS}
 
     try:
+        seen_hours = set()
         for path in files:
             dataset = crop_to_lower48(open_grib(xr, path), np)
-            hour = forecast_hour(path, dataset, np)
-            valid = valid_time(dataset, cycle_dt, hour, np)
-            for product_id, config in PRODUCTS.items():
-                filename = f"{product_id}-f{hour:03d}.png"
-                output_path = staging_dir / filename
-                render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
-                product_frames[product_id].append({
-                    "forecastHour": hour,
-                    "validTime": valid,
-                    "src": f"{run_id}/{filename}",
-                    "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
-                })
-            dataset.close()
+            try:
+                hour = forecast_hour(path, dataset, np)
+                if hour in seen_hours:
+                    raise SystemExit(f"Duplicate forecast hour {hour:03d} found in input: {path.name}")
+                seen_hours.add(hour)
+                valid = valid_time(dataset, cycle_dt, hour, np)
+                for product_id, config in PRODUCTS.items():
+                    filename = f"{product_id}-f{hour:03d}.png"
+                    output_path = staging_dir / filename
+                    render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature)
+                    product_frames[product_id].append({
+                        "forecastHour": hour,
+                        "validTime": valid,
+                        "src": f"{run_id}/{filename}",
+                        "bbox": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
+                    })
+            finally:
+                dataset.close()
         promote_run(staging_dir, run_dir)
     finally:
         if staging_dir.exists():

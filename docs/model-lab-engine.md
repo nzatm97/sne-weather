@@ -25,15 +25,17 @@ fixed run that lacks the requested product.
 
 ## Local GRIB2 product pipeline
 
-`tools/build_scientific_products.py` is a local-only Level-1/Level-2 bridge.
-Given one local GRIB2 file or a directory of forecast-hour GRIB2 files and the
-scientific Python stack, it crops the native data to the Lower 48 and renders
-transparent, fixed-extent frames for:
+`tools/build_scientific_products.py` remains the deterministic renderer at the
+center of the local pipeline. Given one local GRIB2 file or a directory of
+forecast-hour GRIB2 files and the scientific Python stack, it crops the native
+data to the Lower 48 and renders transparent, fixed-extent frames for:
 
 - 2-m temperature, surface wind, and contours where supplied;
 - 850-hPa temperature, geopotential-height contours, and wind barbs;
 - 500-hPa geopotential height and wind barbs;
-- mean sea-level pressure and precipitation contours.
+- mean sea-level pressure and precipitation contours;
+- 700-hPa relative humidity with height contours and wind;
+- 300-hPa wind speed with height contours and wind.
 
 The script writes a schema-2 manifest plus PNG frames under a run-specific
 directory. Each run is rendered in a temporary directory and promoted only
@@ -44,24 +46,30 @@ publish, or alter production files. It is intentionally separate from the
 browser so a future scheduled/manual data build can be reviewed before
 generated assets are committed.
 
+`tools/run_model_pipeline.py` is the repeatable review command. It accepts
+approved local input, or it can retrieve a geographic subset of a selected or
+latest GFS 0.25-degree cycle from NOAA/NCEP NOMADS into a temporary working
+directory. The public download path is explicit and limited to the fields and
+Lower-48 bounds needed by the renderer; it does not upload, publish, or run on
+a schedule.
+
 The repeatable review loop is:
 
 ```bash
-python3 tools/build_scientific_products.py \
-  --input /path/to/approved/gfs-cycle/ \
-  --output assets/model-products \
-  --model-id gfs \
-  --model-label "GFS" \
-  --cycle "YYYY-MM-DD HHZ"
-
-python3 tools/validate_scientific_products.py --root assets/model-products
+python3 tools/run_model_pipeline.py \
+  --cycle "YYYY-MM-DD HHZ" \
+  --hours "0,3,6,9,12,24,48,72" \
+  --output assets/model-products
 ```
 
-The validator checks schema, run/product/frame metadata, PNG signatures,
-duplicate forecast hours, safe frame paths, and confirms that raw GRIB2 files
-were not copied into the website-facing directory. This is the pipeline
-foundation for later automation: fetching, scheduling, and external storage
-remain separate decisions and are not enabled by the static site.
+The wrapper stages the current catalog, invokes the renderer, runs the
+validator, and atomically swaps the validated catalog into place. The
+validator checks schema, run/product/frame metadata, PNG signatures, valid
+times, geographic bounds, duplicate forecast hours, safe frame paths, and
+confirms that raw GRIB2 files were not copied into the website-facing
+directory. This is the pipeline foundation for later automation: scheduling
+and external storage remain separate decisions and are not enabled by the
+static site.
 
 The supplied WRF notebooks informed the map styling and field selection: geographic projections, `contourf`, labeled contours, barbs, paired products, and Skew-T conventions. The notebooks are research references, not production data sources.
 

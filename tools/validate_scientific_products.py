@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 
@@ -22,6 +23,28 @@ def parse_args() -> argparse.Namespace:
 
 def fail(errors: list[str], message: str):
     errors.append(message)
+
+
+def valid_time(value) -> bool:
+    if value is None:
+        return True
+    if not isinstance(value, str):
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def valid_bbox(value) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 4
+        and all(isinstance(item, (int, float)) for item in value)
+        and value[0] < value[2]
+        and value[1] < value[3]
+    )
 
 
 def main() -> int:
@@ -39,7 +62,11 @@ def main() -> int:
             fail(errors, f"Could not read manifest: {exc}")
             manifest = {}
 
-        if float(manifest.get("schema", 0) or 0) < 2:
+        try:
+            schema = float(manifest.get("schema", 0) or 0)
+        except (TypeError, ValueError):
+            schema = 0
+        if schema < 2:
             fail(errors, "Manifest schema must be 2 or newer.")
         runs = manifest.get("runs")
         if not isinstance(runs, list) or not runs:
@@ -55,6 +82,11 @@ def main() -> int:
                 if not isinstance(products, list) or not products:
                     fail(errors, f"{run_id}: no products published.")
                     continue
+                product_ids = [product.get("id") for product in products]
+                if len(product_ids) != len(set(product_ids)):
+                    fail(errors, f"{run_id}: duplicate product IDs.")
+                if not valid_bbox(run.get("bounds")):
+                    fail(errors, f"{run_id}: invalid geographic bounds.")
                 for product in products:
                     product_id = product.get("id", "<unnamed product>")
                     frames = product.get("frames")
@@ -69,6 +101,10 @@ def main() -> int:
                             fail(errors, f"{run_id}/{product_id}: invalid forecast hour {hour!r}.")
                         else:
                             hours.append(int(hour))
+                        if not valid_time(frame.get("validTime")):
+                            fail(errors, f"{run_id}/{product_id}: invalid validTime {frame.get('validTime')!r}.")
+                        if not valid_bbox(frame.get("bbox")):
+                            fail(errors, f"{run_id}/{product_id}: invalid frame bounds.")
                         if not isinstance(source, str) or not source:
                             fail(errors, f"{run_id}/{product_id}: frame is missing src.")
                             continue

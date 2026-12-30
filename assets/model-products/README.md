@@ -26,6 +26,28 @@ Before a catalog is reviewed for commit, run:
 python3 tools/validate_scientific_products.py --root assets/model-products
 ```
 
-The builder renders each run in a temporary directory and atomically replaces
-the manifest only after all frames finish. That keeps the browser from seeing
-a half-written catalog during a local rebuild.
+For the repeatable local workflow, use the pipeline wrapper. It can either
+process an already-approved local GRIB2 input or fetch a Lower-48 subset of a
+specific/latest GFS cycle from public NOAA NOMADS into a temporary directory:
+
+```bash
+# Inspect the latest available cycle without downloading or publishing data
+python3 tools/run_model_pipeline.py --latest --dry-run
+
+# Process approved local files and publish only after validation succeeds
+python3 tools/run_model_pipeline.py \
+  --input /path/to/approved/gfs-cycle/ \
+  --cycle "2026-12-30 00Z"
+
+# Fetch selected public GFS fields locally, render, validate, and promote
+python3 tools/run_model_pipeline.py \
+  --cycle "2026-12-30 00Z" \
+  --hours "0,3,6,9,12,24,48,72"
+```
+
+The wrapper stages the existing catalog, renders the new run, validates every
+frame and manifest reference, and swaps the complete catalog into place only
+after validation passes. It includes the 2-m, 850-hPa, 500-hPa, MSLP, 700-hPa
+relative-humidity, and 300-hPa wind products currently supported by the local
+renderer. Downloads are temporary unless `--download-dir` is supplied; raw
+GRIB2 files are never copied into this browser-facing directory.
