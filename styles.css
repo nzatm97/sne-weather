@@ -2979,7 +2979,6 @@ body {
   pointer-events: none;
 }
 
-.radar-page-readout,
 .radar-page-legend {
   position: absolute;
   z-index: 500;
@@ -2989,20 +2988,6 @@ body {
   background: rgba(16, 28, 43, .9);
   box-shadow: 0 8px 20px rgba(0, 0, 0, .18);
   backdrop-filter: blur(8px);
-}
-
-.radar-page-readout {
-  top: 1rem;
-  left: 1rem;
-  display: grid;
-  gap: .15rem;
-  max-width: min(420px, calc(100% - 2rem));
-  padding: .65rem .8rem;
-}
-
-.radar-page-readout span {
-  color: #b3cad8;
-  font-size: .76rem;
 }
 
 .radar-page-legend {
@@ -3057,7 +3042,7 @@ body {
 
 .radar-metadata-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   gap: .8rem;
   border-top: 1px solid var(--sw-line);
 }
@@ -3081,6 +3066,11 @@ body {
 
 .radar-metadata-row strong[data-stale='true'] {
   color: var(--color-warning);
+}
+
+.radar-metadata-status strong {
+  color: #b8d5e5;
+  font-size: .76rem;
 }
 
 .radar-alert-toggle {
@@ -4014,11 +4004,6 @@ body.snez-pseudo-fullscreen {
 
   .radar-page-map {
     height: 58vh;
-  }
-
-  .radar-page-readout {
-    top: .6rem;
-    left: .6rem;
   }
 
   .radar-page-legend {

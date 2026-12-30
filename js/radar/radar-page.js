@@ -136,7 +136,7 @@ function updateFrameReadout(index) {
   elements.ingest.textContent = frame.ingestTime ? formatRadarDateTime(frame.ingestTime) : 'Not reported';
   elements.dataStatus.textContent = elements.age.dataset.stale === 'true'
     ? 'Observation is older than 15 minutes'
-    : 'NOAA MRMS tiles follow the current map view';
+    : 'Observation is current';
 }
 
 async function fetchAlerts(region) {
@@ -176,10 +176,9 @@ async function ensureMap() {
     onError: () => {
       elements.dataStatus.textContent = 'NOAA MRMS tile warning: some map tiles could not load; pan or zoom to retry.';
     },
-    onFrameIdle: () => {
-      if (isLoadingRadar) return;
-      elements.dataStatus.textContent = 'NOAA MRMS WMS tiles follow the current map view';
-    }
+    // MapLibre can emit several idle events while a WMS frame is being
+    // mounted. Do not rewrite the status on those events: the data-age
+    // message should remain stable while the map settles.
   });
   await radarMap.ready();
   // Keep the visible control and renderer synchronized when the default changes.
@@ -280,10 +279,12 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     radarController.currentIndex = targetIndex;
     updateFrameReadout(targetIndex);
     setStatus(`Updated ${region.label} radar · ${frames.length} observation frames`);
-    elements.dataStatus.textContent = 'NOAA MRMS WMS tiles follow the current map view';
     fetchAlerts(region).then((alertCount) => {
       if (token !== loadingToken || alertCount === null) return;
-      elements.dataStatus.textContent = `${elements.dataStatus.textContent} · ${alertCount} active NWS alert${alertCount === 1 ? '' : 's'}`;
+      const ageNote = elements.age.dataset.stale === 'true'
+        ? 'Observation is older than 15 minutes'
+        : 'Observation is current';
+      elements.dataStatus.textContent = `${ageNote} · ${alertCount} active NWS alert${alertCount === 1 ? '' : 's'}`;
     });
   } catch (error) {
     if (token !== loadingToken) return;

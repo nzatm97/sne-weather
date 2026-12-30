@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-vector-context-1';
+import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-roads-barbs-1';
 import { loadModelRunManifest } from './model-run.js?v=20261229-model-runs-2';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 

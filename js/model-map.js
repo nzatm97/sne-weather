@@ -33,6 +33,10 @@ const MODEL_BOUNDARY_LAYER_IDS = [
   'snezweather-model-cartopy-state',
   'snezweather-model-cartopy-border'
 ];
+const MODEL_ROAD_LAYER_IDS = [
+  'snezweather-model-major-road-casing',
+  'snezweather-model-major-road-line'
+];
 const MODEL_BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const modelFieldCache = new Map();
 let gridRequestTail = Promise.resolve();
@@ -579,11 +583,16 @@ class ScientificCanvasRenderer {
   drawVectors(grid, field, ratio) {
     if (!field.vector) return;
     const [speedField, directionField] = field.vector;
-    const stride = Math.max(2, Math.round(Math.min(grid.rows, grid.columns) / 8));
+    const zoom = Number(this.map.getZoom?.()) || 5;
+    const stride = Math.max(2, Math.round(Math.min(grid.rows, grid.columns) / 8) + (zoom >= 8 ? 1 : 0));
+    // Keep wind barbs legible at the national scale, but reduce their screen
+    // footprint as a user zooms into a coarse public-browser grid. This is a
+    // presentation adjustment only; it does not alter the underlying values.
+    const markerScale = clamp(1.12 - ((zoom - 4.5) * .16), .56, 1.12);
     this.context.save();
     this.context.strokeStyle = 'rgba(16, 28, 43, .86)';
     this.context.fillStyle = 'rgba(16, 28, 43, .86)';
-    this.context.lineWidth = Math.max(1.1, ratio * 1.1);
+    this.context.lineWidth = Math.max(.85, ratio * markerScale);
     for (let row = 1; row < grid.rows - 1; row += stride) {
       for (let column = 1; column < grid.columns - 1; column += stride) {
         const index = (row * grid.columns) + column;
@@ -593,7 +602,7 @@ class ScientificCanvasRenderer {
         const lat = grid.region.bounds[0][0] + (row / (grid.rows - 1)) * (grid.region.bounds[1][0] - grid.region.bounds[0][0]);
         const lon = grid.region.bounds[0][1] + (column / (grid.columns - 1)) * (grid.region.bounds[1][1] - grid.region.bounds[0][1]);
         const start = this.project(lat, lon);
-        const length = Math.max(12, Math.min(28, 11 + speed * .25)) * ratio;
+        const length = Math.max(8, Math.min(22, 9 + speed * .22)) * markerScale * ratio;
         const radians = ((direction + 180) * Math.PI) / 180;
         const end = { x: start.x + (Math.sin(radians) * length), y: start.y - (Math.cos(radians) * length) };
         this.context.beginPath();
@@ -608,7 +617,8 @@ class ScientificCanvasRenderer {
           const tickAngle = radians + (Math.PI / 2.5);
           this.context.beginPath();
           this.context.moveTo(bx, by);
-          this.context.lineTo(bx + (Math.sin(tickAngle) * 7 * ratio), by - (Math.cos(tickAngle) * 7 * ratio));
+          const barbLength = 6 * markerScale * ratio;
+          this.context.lineTo(bx + (Math.sin(tickAngle) * barbLength), by - (Math.cos(tickAngle) * barbLength));
           this.context.stroke();
         }
       }
@@ -684,6 +694,53 @@ export function createModelViewer({
     map.getStyle()?.layers?.forEach((layer) => {
       if (!geometryTypes.has(layer.type)) return;
       map.setLayoutProperty(layer.id, 'visibility', 'none');
+    });
+  }
+
+  function ensureMajorRoadLayers() {
+    const source = map.getSource('openmaptiles');
+    if (!source) return;
+    const beforeId = firstSymbolLayerId();
+    // Keep the national view readable: interstate/freeway, trunk, and primary
+    // routes are enough to give the shield labels a visible road underneath
+    // without drawing the entire secondary-road network over the field.
+    const majorRoadFilter = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], true, false];
+    if (!map.getLayer(MODEL_ROAD_LAYER_IDS[0])) {
+      map.addLayer({
+        id: MODEL_ROAD_LAYER_IDS[0],
+        type: 'line',
+        source: 'openmaptiles',
+        'source-layer': 'transportation',
+        filter: majorRoadFilter,
+        minzoom: 3,
+        paint: {
+          'line-color': '#071522',
+          'line-opacity': .9,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, .9, 5, 1.5, 8, 3.1, 10, 4.5]
+        }
+      }, beforeId);
+    }
+    if (!map.getLayer(MODEL_ROAD_LAYER_IDS[1])) {
+      map.addLayer({
+        id: MODEL_ROAD_LAYER_IDS[1],
+        type: 'line',
+        source: 'openmaptiles',
+        'source-layer': 'transportation',
+        filter: majorRoadFilter,
+        minzoom: 3,
+        paint: {
+          'line-color': '#527b91',
+          'line-opacity': .82,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, .35, 5, .6, 8, 1.1, 10, 1.7]
+        }
+      }, beforeId);
+    }
+  }
+
+  function moveRoadLayersAboveScientificField() {
+    const beforeId = firstSymbolLayerId();
+    MODEL_ROAD_LAYER_IDS.forEach((layerId) => {
+      if (map.getLayer(layerId) && beforeId) map.moveLayer(layerId, beforeId);
     });
   }
 
@@ -926,6 +983,8 @@ export function createModelViewer({
     // Add after the image layer so authoritative WGS84 geography sits above
     // the scientific raster but remains below the basemap's place labels.
     ensureCartopyBoundaryLayers();
+    ensureMajorRoadLayers();
+    moveRoadLayersAboveScientificField();
     setReadout(
       field,
       frame.forecastHour,
@@ -1048,6 +1107,7 @@ export function createModelViewer({
     hideCompetingBasemapGeometry();
     refineBasemapLabels();
     ensureModelDomainLayers(currentDomainBounds());
+    ensureMajorRoadLayers();
     map.fitBounds(mapBounds(getRegion(currentRegion, viewerLocation).bounds), { padding: 20, maxZoom: 8, duration: 0 });
     // Keep the Lower 48 as the minimum camera extent. The initial camera is
     // location-focused, but users can zoom back out to the full model domain.

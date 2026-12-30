@@ -31,7 +31,13 @@ Cartopy geography. The catalog publishes one WGS84
 MapLibre draws that linework above the field and below its place labels. This
 keeps coastlines, state boundaries, the location marker, and labels in the
 same browser projection instead of enlarging a low-resolution line image with
-the model field. If no manifest is published, the same controls continue
+the model field. Major motorway, trunk, and primary-road vectors are restored
+from the same labeled OpenMapTiles basemap so interstate shields have a visible
+road underneath them without drawing the full secondary-road network. Live
+browser-rendered wind vectors also reduce their screen footprint and thin their
+density as the camera zooms in; fixed raster artifacts retain the exact barb
+geometry produced by the reviewed scientific render until wind vectors are
+published as a separate artifact layer. If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected
 fixed run that lacks the requested product.
@@ -100,6 +106,6 @@ The supplied WRF notebooks informed the map styling and field selection: geograp
 
 ## Radar rendering boundary
 
-The dedicated radar viewer now uses a MapLibre GL JS WebGL map shell with NOAA/NWS MRMS composite-reflectivity WMS tiles. It starts at a Lower 48 extent, with Northeast and Southern New England quick-zoom presets. MapLibre requests the current frame's 512px tiles for the visible viewport as the user pans or zooms, so the national overview and local storm view use the same source without recreating Leaflet image layers. The timeline, playback, opacity, NWS alert polygons, timestamps, and fullscreen controls remain in the page shell. The renderer warms a bounded set of adjacent frame layers, keeps the current frame prominent at 0.90 default opacity, and uses nearest-neighbor resampling so it does not blur or manufacture sub-kilometer structure.
+The dedicated radar viewer now uses a MapLibre GL JS WebGL map shell with NOAA/NWS MRMS composite-reflectivity WMS tiles. It starts at a Lower 48 extent, with Northeast and Southern New England quick-zoom presets. MapLibre requests the current frame's 512px tiles for the visible viewport as the user pans or zooms, so the national overview and local storm view use the same source without recreating Leaflet image layers. The timeline, playback, opacity, NWS alert polygons, timestamps, and fullscreen controls remain in the page shell. The renderer warms a bounded set of adjacent frame layers, keeps the current frame prominent at 0.90 default opacity, and uses nearest-neighbor resampling so it does not blur or manufacture sub-kilometer structure. Observation age and frame status are kept in the metadata row below the map rather than rewritten over the map during every MapLibre idle event.
 
 Native station Level-II products (base reflectivity, radial velocity, CC/ZDR, differential phase, tilt selection, and gate interrogation) remain a separate WASM decoder phase. The open-source NEXRAD Workbench and `nexrad` projects demonstrate the right architecture: worker-side download/decode, retained sweep data, IndexedDB caching, and GPU/WebGL rendering. Integrating that Rust/WASM engine requires a dedicated build artifact and a larger review than a JavaScript layer swap, so the current UI labels those products as the next engine phase instead of exposing nonfunctional controls.
