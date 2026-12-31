@@ -6,24 +6,6 @@ const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';
 const ALERT_LINE_LAYER_ID = 'snezweather-nws-alert-line';
 const COASTLINE_LAYER_ID = 'snezweather-geography-coastlines';
 const BOUNDARY_LAYER_ID = 'snezweather-geography-boundaries';
-const READABLE_LABEL_LAYER_IDS = [
-  'label_city',
-  'label_city_capital',
-  'label_town',
-  'label_village',
-  'label_state',
-  'label_other',
-  'label_country_1',
-  'label_country_2',
-  'label_country_3',
-  'water_name_point_label',
-  'water_name_line_label',
-  'waterway_line_label',
-  'highway-name-major',
-  'highway-name-minor',
-  'highway-shield-us-interstate',
-  'road_shield_us'
-];
 const WMS_ENDPOINT = CONFIG.endpoints.radarWms;
 const WMS_LAYER = 'conus_cref_qcd';
 const WMS_TILE_SIZE = 512;
@@ -92,15 +74,19 @@ function geographyPalette(theme) {
       halo: '#f7fafc',
       waterLabel: '#35657d',
       coastline: '#536f82',
-      boundary: '#607887'
+      boundary: '#607887',
+      road: '#4b687d',
+      roadLabel: '#274357'
     };
   }
   return {
     label: '#d8edf9',
     halo: '#07131e',
     waterLabel: '#a8d9ef',
-    coastline: '#82b9d5',
-    boundary: '#7da2b8'
+    coastline: '#b7e6ff',
+    boundary: '#9ccde6',
+    road: '#b9dced',
+    roadLabel: '#e6f5ff'
   };
 }
 
@@ -240,67 +226,129 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
     }
   }
 
+  function addGeographyClone(baseLayer, overlayId, overrides = {}) {
+    if (!baseLayer || !baseLayer.source || !map.getSource(baseLayer.source) || map.getLayer(overlayId)) return;
+    const layout = baseLayer.layout ? { ...baseLayer.layout } : undefined;
+    if (overrides.removeIconImage && layout) {
+      delete layout['icon-image'];
+      delete layout['icon-size'];
+    }
+    const changesType = overrides.type && overrides.type !== baseLayer.type;
+    const layer = {
+      ...baseLayer,
+      id: overlayId,
+      layout,
+      paint: { ...(changesType ? {} : (baseLayer.paint || {})), ...(overrides.paint || {}) }
+    };
+    Object.entries(overrides).forEach(([key, value]) => {
+      if (!['paint', 'removeIconImage'].includes(key)) layer[key] = value;
+    });
+    map.addLayer(layer);
+  }
+
   function ensureGeographyOverlays() {
     const styleLayers = map.getStyle()?.layers || [];
     const source = map.getSource('openmaptiles');
     if (!source) return;
     const palette = geographyPalette(currentBasemap);
 
-    READABLE_LABEL_LAYER_IDS.forEach((baseId) => {
-      const baseLayer = styleLayers.find((layer) => layer.id === baseId);
-      const overlayId = `snezweather-geography-${baseId.replaceAll('_', '-')}`;
-      if (!baseLayer || !baseLayer.source || !map.getSource(baseLayer.source)) return;
-      if (!map.getLayer(overlayId)) {
-        map.addLayer({
-          ...baseLayer,
-          id: overlayId,
-          layout: baseLayer.layout ? { ...baseLayer.layout } : undefined,
-          paint: baseLayer.paint ? { ...baseLayer.paint } : undefined
-        });
-      }
-      if (baseId.includes('water')) {
-        if (map.getLayer(overlayId)) {
-          map.setPaintProperty(overlayId, 'text-color', palette.waterLabel);
-          map.setPaintProperty(overlayId, 'text-halo-color', palette.halo);
-          map.setPaintProperty(overlayId, 'text-halo-width', 1.5);
-        }
-      } else if (map.getLayer(overlayId)) {
-        map.setPaintProperty(overlayId, 'text-color', palette.label);
-        map.setPaintProperty(overlayId, 'text-halo-color', palette.halo);
-        map.setPaintProperty(overlayId, 'text-halo-width', 1.5);
-      }
-    });
+    const baseLayer = (id) => styleLayers.find((layer) => layer.id === id);
+    const readableTextPaint = {
+      'text-color': palette.label,
+      'text-halo-color': palette.halo,
+      'text-halo-width': 1.6,
+      'text-halo-blur': 0.15
+    };
 
-    if (!map.getLayer(COASTLINE_LAYER_ID)) {
-      map.addLayer({
-        id: COASTLINE_LAYER_ID,
+    // Add overlays in a deliberate order. The raster frame is mounted below
+    // the alerts and these layers, so geography stays legible without using a
+    // second basemap or a separate coordinate transform.
+    const waterLayer = baseLayer('water');
+    if (waterLayer) {
+      addGeographyClone(waterLayer, COASTLINE_LAYER_ID, {
         type: 'line',
-        source: 'openmaptiles',
-        'source-layer': 'water',
-        filter: ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false],
         minzoom: 2,
         paint: {
           'line-color': palette.coastline,
-          'line-opacity': 0.72,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.7, 8, 1.2, 12, 1.8]
+          'line-opacity': 0.78,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.65, 6, 1, 10, 1.55, 12, 2]
         }
       });
     }
 
-    if (!map.getLayer(BOUNDARY_LAYER_ID)) {
-      map.addLayer({
-        id: BOUNDARY_LAYER_ID,
-        type: 'line',
-        source: 'openmaptiles',
-        'source-layer': 'boundary',
-        filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1], ['!=', ['get', 'disputed'], 1]],
-        paint: {
-          'line-color': palette.boundary,
-          'line-opacity': 0.68,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 6, 1.4, 12, 2]
-        }
+    addGeographyClone(baseLayer('boundary_state'), BOUNDARY_LAYER_ID, {
+      paint: {
+        'line-color': palette.boundary,
+        'line-opacity': 0.82,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 6, 1.35, 10, 1.9, 12, 2.4]
+      }
+    });
+
+    addGeographyClone(baseLayer('waterway'), 'snezweather-geography-waterways', {
+      paint: {
+        'line-color': palette.waterLabel,
+        'line-opacity': 0.58,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.45, 9, 1, 12, 1.35]
+      }
+    });
+
+    const motorwayLinePaint = {
+      'line-color': palette.road,
+      'line-opacity': 0.88,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 6, 1.15, 10, 1.8, 12, 2.5]
+    };
+    const motorwayCasingPaint = {
+      'line-color': palette.halo,
+      'line-opacity': 0.92,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.6, 6, 2.3, 10, 3.5, 12, 4.5]
+    };
+    const majorRoadPaint = {
+      'line-color': palette.road,
+      'line-opacity': 0.74,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.65, 9, 1.15, 12, 1.8]
+    };
+    const majorRoadCasingPaint = {
+      'line-color': palette.halo,
+      'line-opacity': 0.74,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.3, 9, 2, 12, 3]
+    };
+    addGeographyClone(baseLayer('highway_motorway_subtle'), 'snezweather-geography-motorway-subtle', { paint: motorwayLinePaint });
+    addGeographyClone(baseLayer('highway_motorway_casing'), 'snezweather-geography-motorway-casing', { paint: motorwayCasingPaint });
+    addGeographyClone(baseLayer('highway_motorway_inner'), 'snezweather-geography-motorway-inner', { paint: motorwayLinePaint });
+    addGeographyClone(baseLayer('highway_major_subtle'), 'snezweather-geography-major-road-subtle', { paint: majorRoadPaint });
+    addGeographyClone(baseLayer('highway_major_casing'), 'snezweather-geography-major-road-casing', { paint: majorRoadCasingPaint });
+    addGeographyClone(baseLayer('highway_major_inner'), 'snezweather-geography-major-road-inner', { paint: majorRoadPaint });
+
+    addGeographyClone(baseLayer('highway_name_motorway'), 'snezweather-geography-motorway-labels', {
+      paint: {
+        'text-color': palette.roadLabel,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 1.8,
+        'text-halo-blur': 0.1
+      },
+      layout: { ...(baseLayer('highway_name_motorway')?.layout || {}), 'text-size': 11 }
+    });
+
+    ['place_city_large', 'place_city', 'place_town'].forEach((baseId, index) => {
+      const labels = baseLayer(baseId);
+      if (!labels) return;
+      addGeographyClone(labels, `snezweather-geography-${['city-labels-large', 'city-labels', 'town-labels'][index]}`, {
+        removeIconImage: true,
+        paint: readableTextPaint
       });
-    }
+    });
+    addGeographyClone(baseLayer('place_state'), 'snezweather-geography-state-labels', {
+      removeIconImage: true,
+      paint: readableTextPaint
+    });
+    addGeographyClone(baseLayer('water_name'), 'snezweather-geography-water-labels', {
+      paint: {
+        'text-color': palette.waterLabel,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 1.6,
+        'text-halo-blur': 0.1
+      }
+    });
   }
 
   function addFrameLayer(frame) {

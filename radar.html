@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261230-radar-cadence-1" />
+    <link rel="stylesheet" href="styles.css?v=20261230-radar-geo-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -62,8 +62,8 @@
               <input id="radarPageRange" type="range" min="0" max="0" value="0" aria-label="Radar observation timeline" />
               <div id="radarTimelineSummary" class="radar-timeline-summary" aria-live="polite">Loading observation cadence…</div><div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
             </div>
-            <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong><span id="radarFrameLabel" class="sr-only">Loading observation…</span></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><div class="radar-metadata-status"><span>Frame status</span><strong id="radarDataStatus" aria-live="polite">Requesting NOAA radar frames</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
-            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The timeline follows the WMS-published observation epochs rather than a separate metadata clock. The viewer requests time-specific 512px raster tiles for the current map view as you pan or zoom, and adjacent frames are warmed in a bounded MapLibre cache for smoother playback. Observation age and stale-data status are shown below the map so the imagery stays visually stable during playback. The product’s native grid is approximately 1 km; zooming beyond that scale enlarges real observations rather than adding artificial detail.</p>
+            <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong><span id="radarFrameLabel" class="sr-only">Loading observation…</span></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><div><span>Native grid</span><strong id="radarResolution">MRMS ~1 km · nearest</strong></div><div class="radar-metadata-status"><span>Frame status</span><strong id="radarDataStatus" aria-live="polite">Requesting NOAA radar frames</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
+            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The timeline follows the WMS-published observation epochs rather than a separate metadata clock. The viewer requests time-specific 512px raster tiles for the current map view as you pan or zoom, and adjacent frames are warmed in a bounded MapLibre cache for smoother playback. Observation age and stale-data status are shown below the map so the imagery stays visually stable during playback. The product’s native grid is approximately 1 km; zooming beyond that scale enlarges real observations rather than adding artificial detail. The map labels, state lines, coastlines, and major roads are vector overlays from the same OpenMapTiles geometry used by the basemap.</p>
           </section>
 
           <section class="radar-notes-grid" aria-label="Radar notes">
@@ -77,6 +77,6 @@
     <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a class="is-active" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
 
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/radar/radar-page.js?v=20261230-radar-cadence-1"></script>
+    <script type="module" src="js/radar/radar-page.js?v=20261230-radar-geo-1"></script>
   </body>
 </html>
