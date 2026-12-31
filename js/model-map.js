@@ -87,10 +87,28 @@ function getRegion(regionId = 'lower48', location = selectedLocation()) {
   return REGIONS[regionId] || REGIONS.lower48;
 }
 
+// A fixed temperature ramp with a deliberate neutral transition near 32°F.
+// The numeric positions are shared by the map fill, probe colors, and legend
+// so changing forecast hours cannot change the meaning of a color.
+const TEMPERATURE_COLOR_STOPS = [
+  [-10, '#7b1fa2'],
+  [0, '#3949ab'],
+  [10, '#1976d2'],
+  [20, '#22a7d6'],
+  [30, '#a7dce8'],
+  [32, '#f4f5f1'],
+  [40, '#b7d87a'],
+  [50, '#f4d35e'],
+  [60, '#f29f3d'],
+  [70, '#e4572e'],
+  [80, '#b71c1c']
+];
+const TEMPERATURE_COLORS = TEMPERATURE_COLOR_STOPS.map(([, color]) => color);
+
 const FIELD_CONFIG = {
   temperature: {
     label: '2 m temperature', unit: '°F', apiFields: ['temperature_2m'], range: [-10, 80], decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 10, vector: ['wind_speed_10m', 'wind_direction_10m']
+    colorStops: TEMPERATURE_COLOR_STOPS, colors: TEMPERATURE_COLORS, legendValues: [-10, 0, 32, 80], contourInterval: 10, vector: ['wind_speed_10m', 'wind_direction_10m']
   },
   apparentTemp: {
     label: 'Feels like', unit: '°F', apiFields: ['apparent_temperature'], range: [-15, 80], decimals: 0,
@@ -130,7 +148,7 @@ const FIELD_CONFIG = {
   },
   temperature850hPa: {
     label: '850-hPa temperature', unit: '°F', apiFields: ['temperature_850hPa', 'geopotential_height_850hPa'], range: [-10, 80], decimals: 0,
-    colors: ['#315d9b', '#71b5d5', '#f2f5f7', '#e3b878', '#d46750'], contourInterval: 5, heightField: 'geopotential_height_850hPa', vector: ['wind_speed_850hPa', 'wind_direction_850hPa']
+    colorStops: TEMPERATURE_COLOR_STOPS, colors: TEMPERATURE_COLORS, legendValues: [-10, 0, 32, 80], contourInterval: 5, heightField: 'geopotential_height_850hPa', vector: ['wind_speed_850hPa', 'wind_direction_850hPa']
   },
   windSpeed300hPa: {
     label: '300-hPa wind speed', unit: 'mph', apiFields: ['wind_speed_300hPa', 'geopotential_height_300hPa'], range: [0, 180], decimals: 0,
@@ -178,6 +196,19 @@ function rgbToHex(rgb) {
 function colorFor(value, field) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '#51697b';
+  if (Array.isArray(field.colorStops) && field.colorStops.length >= 2) {
+    const stops = field.colorStops;
+    if (number <= stops[0][0]) return stops[0][1];
+    if (number >= stops[stops.length - 1][0]) return stops[stops.length - 1][1];
+    let index = 0;
+    while (index < stops.length - 2 && number > stops[index + 1][0]) index += 1;
+    const [startValue, startColor] = stops[index];
+    const [endValue, endColor] = stops[index + 1];
+    const mix = clamp((number - startValue) / (endValue - startValue), 0, 1);
+    const start = hexToRgb(startColor);
+    const end = hexToRgb(endColor);
+    return rgbToHex(start.map((component, idx) => component + ((end[idx] - component) * mix)));
+  }
   const ratio = clamp((number - field.range[0]) / (field.range[1] - field.range[0]), 0, 1);
   const scaled = ratio * (field.colors.length - 1);
   const index = Math.min(field.colors.length - 2, Math.floor(scaled));
@@ -1073,9 +1104,12 @@ export function createModelViewer({
     const label = currentRun.modelLabel || modelLabel(currentModel);
     titleElement.textContent = `${label} ${field.label}${field.heightField ? ' + heights / wind' : ''}`;
     legendUnitElement.textContent = field.unit;
-    const labels = [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
+    const labels = field.legendValues || [field.range[0], field.range[0] + ((field.range[1] - field.range[0]) * .33), field.range[0] + ((field.range[1] - field.range[0]) * .66), field.range[1]];
     legendLabelsElement.innerHTML = labels.map((value) => `<span>${field.decimals ? Number(value).toFixed(field.decimals) : Math.round(value)}</span>`).join('');
-    legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${field.colors.join(', ')})`;
+    const legendStops = Array.isArray(field.colorStops)
+      ? field.colorStops.map(([value, color]) => `${color} ${clamp(((value - field.range[0]) / (field.range[1] - field.range[0])) * 100, 0, 100)}%`).join(', ')
+      : field.colors.join(', ');
+    legendLabelsElement.previousElementSibling.style.background = `linear-gradient(90deg, ${legendStops})`;
     const contourInterval = Number(field?.contourInterval);
     if (contourNoteElement) contourNoteElement.textContent = Number.isFinite(contourInterval)
       ? `Contours: ${contourInterval} ${field.unit}`

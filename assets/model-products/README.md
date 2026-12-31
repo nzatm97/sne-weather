@@ -26,6 +26,10 @@ The generator writes:
   colors remain comparable across forecast hours; the scalar sidecar remains
   authoritative for numeric probes and contour geometry while the validated
   Cartopy PNG remains the visible scientific field;
+- surface and 850-hPa temperature use a shared positioned palette with a
+  neutral transition at 32°F; the browser legend uses the same stops and
+  labels, preventing a colder frame from appearing warmer because of
+  frame-by-frame normalization;
 - `cartopy-boundaries.geojson`, a WGS84 Cartopy/Natural Earth coastline, state,
   and border asset drawn by MapLibre above the field and below place labels.
   This keeps the scientific raster and interactive geographic context in the

@@ -52,6 +52,11 @@ sidecar is used for native-grid probes and interactive contour geometry, so
 the numeric values remain tied to the same published field while the already
 validated PNG projection stays on screen. No artificial smoothing or data
 assimilation is introduced, and the native-grid resolution remains disclosed.
+Surface and 850-hPa temperature use a shared, explicitly positioned ramp:
+purple/blue for cold air, cyan approaching freezing, a light neutral color at
+32°F, then green/yellow/orange/red for progressively warmer air. The browser
+legend uses the same numeric stop positions and calls out −10, 0, 32, and
+80°F, so the legend cannot silently drift from the raster or probe colors.
 If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected

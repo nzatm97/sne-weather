@@ -125,6 +125,24 @@ PLOT_RANGES = {
     "windSpeed300hPa": (0, 180),
 }
 
+# A fixed, temperature-oriented ramp: purple/blue for cold air, a neutral
+# transition near freezing, and green/yellow/orange/red for warmer air. The
+# explicit positions keep the freezing transition meteorologically meaningful
+# instead of spreading a generic blue-to-red gradient evenly across the range.
+TEMPERATURE_COLOR_STOPS = [
+    (-10, "#7b1fa2"),
+    (0, "#3949ab"),
+    (10, "#1976d2"),
+    (20, "#22a7d6"),
+    (30, "#a7dce8"),
+    (32, "#f4f5f1"),
+    (40, "#b7d87a"),
+    (50, "#f4d35e"),
+    (60, "#f29f3d"),
+    (70, "#e4572e"),
+    (80, "#b71c1c"),
+]
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -496,6 +514,18 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
     if include_map_context:
         add_map_context(ax, cfeature)
 
+    temperature_cmap = None
+    if config["fill"] == "temperature":
+        from matplotlib.colors import LinearSegmentedColormap
+
+        low, high = PLOT_RANGES[product_id]
+        positions = [(value - low) / (high - low) for value, _ in TEMPERATURE_COLOR_STOPS]
+        temperature_cmap = LinearSegmentedColormap.from_list(
+            "snezweather-temperature",
+            list(zip(positions, [color for _, color in TEMPERATURE_COLOR_STOPS])),
+            N=256,
+        )
+
     if product_id == "pressureMsl":
         pressure = find_var(dataset, ("prmsl", "mslet", "pressure_msl", "mslma"))
         precipitation = find_var(dataset, ("tp", "apcp", "precipitation"))
@@ -541,7 +571,7 @@ def render_product(dataset, product_id, output_path, plt, np, ccrs, cfeature, in
             ax.contourf(
                 lon_values, lat_values, values,
                 levels=np.linspace(plot_low, plot_high, 101),
-                cmap="coolwarm", alpha=.9, extend="both", transform=data_crs
+                cmap=temperature_cmap, alpha=.9, extend="both", transform=data_crs
             )
         elif config["fill"] == "height":
             if height is None:
