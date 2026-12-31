@@ -9,9 +9,14 @@ export const CONFIG = {
       // Keep the observed echoes prominent without hiding the basemap.
       radarOpacity: 0.9,
       radarFps: 2.2,
-      radarPrefetchAhead: 2,
-      radarPrefetchBehind: 1,
-      radarCacheSize: 5,
+      // Keep a little more of the timeline warm than the visible controls
+      // need. This lets playback move into already-mounted WebGL sources
+      // instead of creating a new source on every frame.
+      radarPrefetchAhead: 3,
+      radarPrefetchBehind: 2,
+      radarCacheSize: 7,
+      radarTileWaitMs: 4500,
+      radarTransitionMs: 180,
       // OpenFreeMap supplies a labeled vector basemap without an API key.
       // Both styles use the same OpenStreetMap/OpenMapTiles geometry, so the
       // radar WMS and the geography remain in the same Web Mercator grid.

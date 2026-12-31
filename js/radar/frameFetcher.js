@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG } from '../config.js?v=20261230-radar-cache-1';
 import { getCached, setCached } from '../cache.js';
 
 const QUERY_FIELDS = ['idp_validtime', 'idp_validendtime', 'idp_filedate', 'idp_ingestdate'];

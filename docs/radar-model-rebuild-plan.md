@@ -41,8 +41,9 @@ Build a modern, mobile-friendly scientific map experience with smooth pan/zoom, 
 
 ## Current refinement status
 
-- Radar's default opacity is 0.90, with 0.5× through 4× playback choices.
-- Radar playback keeps a bounded active/adjacent-frame cache (two frames ahead, one behind by default) and uses MapLibre WebGL layers rather than requesting a new full image for each step.
+- Radar's default opacity is 0.90, with 0.25× through 10× playback choices.
+- Radar playback keeps a bounded active/adjacent-frame cache (three frames ahead, two behind by default) and uses MapLibre WebGL layers rather than requesting a new full image for each step. The current frame remains visible until the next frame's source reports ready, and the scheduler drops catch-up bursts after a slow request.
+- Radar status messaging is kept in the stable metadata row below the map. Frame changes update the observation age without repeatedly replacing the status message or placing transient notices over the imagery.
 - Radar tiles use nearest-neighbor resampling. The source is a quality-controlled MRMS composite grid, not native station Level-II data; higher-fidelity station products remain a separate decoder phase.
 - Model Lab now uses the same locally vendored MapLibre map shell as Radar. Its live field values remain an explicit Open-Meteo/browser pathway until a reviewed GRIB2-backed product is available.
 - Model Lab now defaults to a Lower 48 coverage preset and exposes a run/valid-time strip, forecast-hour slider, quick time jumps, and playback. “Latest available” remains explicitly provider-managed when no reviewed fixed-cycle manifest is published; no cycle timestamp is fabricated in the browser.

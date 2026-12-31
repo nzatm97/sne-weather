@@ -1,7 +1,7 @@
-import { CONFIG } from '../config.js?v=20261230-openfreemap-basemap-1';
+import { CONFIG } from '../config.js?v=20261230-radar-cache-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
-import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261229-radar-gl-3';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261230-openfreemap-basemap-1';
+import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cache-1';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261230-radar-cache-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -97,6 +97,8 @@ let isLoadingRadar = false;
 let activeRegion = 'conus';
 let loadingToken = 0;
 let pseudoFullscreen = false;
+let activeAlertCount = null;
+let lastDataStatus = '';
 const alertCache = new Map();
 
 function getActiveRegion() {
@@ -106,6 +108,22 @@ function getActiveRegion() {
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
   elements.status.classList.toggle('error', isError);
+}
+
+function setDataStatus(message) {
+  if (message === lastDataStatus) return;
+  lastDataStatus = message;
+  elements.dataStatus.textContent = message;
+}
+
+function updateDataStatus() {
+  const ageNote = elements.age.dataset.stale === 'true'
+    ? 'Observation is older than 15 minutes'
+    : 'Observation is current';
+  const alertNote = Number.isFinite(activeAlertCount)
+    ? ` · ${activeAlertCount} active NWS alert${activeAlertCount === 1 ? '' : 's'}`
+    : '';
+  setDataStatus(`${ageNote}${alertNote}`);
 }
 
 function frameIndexForTime(time) {
@@ -134,9 +152,7 @@ function updateFrameReadout(index) {
   elements.age.textContent = formatRadarAge(frame.time);
   elements.age.dataset.stale = ((Date.now() - (frame.time * 1000)) / 60000) > 15 ? 'true' : 'false';
   elements.ingest.textContent = frame.ingestTime ? formatRadarDateTime(frame.ingestTime) : 'Not reported';
-  elements.dataStatus.textContent = elements.age.dataset.stale === 'true'
-    ? 'Observation is older than 15 minutes'
-    : 'Observation is current';
+  updateDataStatus();
 }
 
 async function fetchAlerts(region) {
@@ -158,7 +174,8 @@ async function fetchAlerts(region) {
     alertCache.set(cacheKey, { data, count, retrievedAt: Date.now() });
     return count;
   } catch (error) {
-    elements.dataStatus.textContent = `Radar loaded; NWS alerts unavailable (${error.message})`;
+    activeAlertCount = null;
+    setDataStatus(`Radar loaded; NWS alerts unavailable (${error.message})`);
     return null;
   }
 }
@@ -251,8 +268,9 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
   isLoadingRadar = true;
+  activeAlertCount = null;
   setStatus(`Loading ${region.label} NOAA MRMS radar…`);
-  elements.dataStatus.textContent = 'Loading NOAA MRMS frame catalog and map tiles…';
+  setDataStatus('Loading NOAA MRMS frame catalog and map tiles…');
 
   try {
     const nextFrames = await fetchRadarFrames({ force });
@@ -267,8 +285,14 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
 
     radarController = new RadarController({
       getFrameCount: () => frames.length,
-      onFrame: async (index) => {
-        const ready = await radarMap.setFrame(frames[index], { preload: prefetchFrames(index) });
+      transitionMs: CONFIG.map.radarTransitionMs,
+      onFrame: async (index, options = {}) => {
+        const ready = await radarMap.setFrame(frames[index], {
+          preload: prefetchFrames(index),
+          animate: options.animate,
+          transitionMs: options.transitionMs,
+          waitForTiles: options.waitForTiles
+        });
         return ready ? index : radarController?.currentIndex ?? index;
       },
       onTick: updateFrameReadout,
@@ -281,15 +305,13 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     setStatus(`Updated ${region.label} radar · ${frames.length} observation frames`);
     fetchAlerts(region).then((alertCount) => {
       if (token !== loadingToken || alertCount === null) return;
-      const ageNote = elements.age.dataset.stale === 'true'
-        ? 'Observation is older than 15 minutes'
-        : 'Observation is current';
-      elements.dataStatus.textContent = `${ageNote} · ${alertCount} active NWS alert${alertCount === 1 ? '' : 's'}`;
+      activeAlertCount = alertCount;
+      updateDataStatus();
     });
   } catch (error) {
     if (token !== loadingToken) return;
     setStatus(`Radar unavailable: ${error.message}`, true);
-    elements.dataStatus.textContent = 'The previous radar frame, if present, remains on screen.';
+    setDataStatus('The previous radar frame, if present, remains on screen.');
   } finally {
     if (token === loadingToken) isLoadingRadar = false;
   }

@@ -1,5 +1,5 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from '../../assets/vendor/maplibre-gl.mjs';
-import { CONFIG } from '../config.js?v=20261230-openfreemap-basemap-1';
+import { CONFIG } from '../config.js?v=20261230-radar-cache-1';
 
 const ALERT_SOURCE_ID = 'snezweather-nws-alerts';
 const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';
@@ -131,18 +131,55 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
   let desiredOpacity = CONFIG.map.radarOpacity;
   let currentBasemap = basemap === 'light' ? 'light' : 'dark';
   let cacheClock = 0;
+  let frameRequestToken = 0;
   let alertData = emptyFeatureCollection();
   let alertsVisible = true;
   const frameLayers = new Map();
+  const sourceWaiters = new Map();
 
   function setFrameLayerVisible(entry, visible) {
     if (!map.getLayer(entry.layerId)) return;
     map.setLayoutProperty(entry.layerId, 'visibility', visible ? 'visible' : 'none');
   }
 
-  function setFrameLayerOpacity(entry, active) {
+  function setFrameLayerOpacity(entry, active, transitionMs = CONFIG.map.radarTransitionMs) {
     if (!map.getLayer(entry.layerId)) return;
+    map.setPaintProperty(entry.layerId, 'raster-opacity-transition', {
+      duration: Math.max(0, Number(transitionMs) || 0),
+      delay: 0
+    });
     map.setPaintProperty(entry.layerId, 'raster-opacity', active ? desiredOpacity : 0.001);
+  }
+
+  function sourceIsLoaded(sourceId) {
+    return typeof map.isSourceLoaded === 'function' && map.isSourceLoaded(sourceId);
+  }
+
+  function waitForSourceReady(sourceId, timeoutMs = CONFIG.map.radarTileWaitMs) {
+    if (!sourceId || sourceIsLoaded(sourceId)) return Promise.resolve(true);
+    const existing = sourceWaiters.get(sourceId);
+    if (existing) return existing;
+
+    const promise = new Promise((resolve) => {
+      let settled = false;
+      let timer = null;
+      const finish = (ready) => {
+        if (settled) return;
+        settled = true;
+        if (timer) window.clearTimeout(timer);
+        map.off('sourcedata', onSourceData);
+        sourceWaiters.delete(sourceId);
+        resolve(Boolean(ready));
+      };
+      const onSourceData = (event) => {
+        if (event?.sourceId !== sourceId) return;
+        if (event.isSourceLoaded || sourceIsLoaded(sourceId)) finish(true);
+      };
+      map.on('sourcedata', onSourceData);
+      timer = window.setTimeout(() => finish(sourceIsLoaded(sourceId)), Math.max(500, Number(timeoutMs) || 4500));
+    });
+    sourceWaiters.set(sourceId, promise);
+    return promise;
   }
 
   function ensureAlertLayers() {
@@ -196,6 +233,7 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
         paint: {
           'raster-opacity': 0.001,
           'raster-fade-duration': 0,
+          'raster-opacity-transition': { duration: CONFIG.map.radarTransitionMs, delay: 0 },
           'raster-resampling': 'nearest'
         }
       }, map.getLayer(ALERT_FILL_LAYER_ID) ? ALERT_FILL_LAYER_ID : undefined);
@@ -364,19 +402,46 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
   return {
     map,
     ready: waitUntilReady,
-    async setFrame(frame, { preload = [] } = {}) {
+    async setFrame(frame, { preload = [], animate = true, transitionMs = CONFIG.map.radarTransitionMs, waitForTiles = true } = {}) {
       await waitUntilReady();
+      const requestToken = ++frameRequestToken;
       const active = addFrameLayer(frame);
       if (!active) return false;
-      activeFrameKey = active.key;
+      const previousKey = activeFrameKey;
+      const hadPreviousFrame = Boolean(previousKey && frameLayers.has(previousKey));
       const keepKeys = new Set([active.key]);
       preload.forEach((nextFrame) => {
         const entry = addFrameLayer(nextFrame);
         if (entry) keepKeys.add(entry.key);
       });
+
+      // Keep the current observation visible while the requested frame's
+      // tiles arrive. A new layer is mounted and warmed at low opacity, but
+      // it does not replace the current layer until its source is ready.
+      if (!hadPreviousFrame) activeFrameKey = active.key;
+      frameLayers.forEach((entry) => {
+        const shouldWarm = !isMoving || entry.key === active.key || entry.key === previousKey;
+        setFrameLayerVisible(entry, shouldWarm);
+        setFrameLayerOpacity(entry, entry.key === activeFrameKey, animate ? transitionMs : 0);
+      });
+
+      if (waitForTiles && hadPreviousFrame && active.key !== previousKey) {
+        const ready = await waitForSourceReady(active.sourceId);
+        if (requestToken !== frameRequestToken) return false;
+        if (!ready) {
+          frameLayers.forEach((entry) => {
+            setFrameLayerVisible(entry, !isMoving || entry.key === previousKey);
+            setFrameLayerOpacity(entry, entry.key === previousKey, 0);
+          });
+          return false;
+        }
+      }
+      if (requestToken !== frameRequestToken) return false;
+
+      activeFrameKey = active.key;
       frameLayers.forEach((entry) => {
         setFrameLayerVisible(entry, !isMoving || entry.key === activeFrameKey);
-        setFrameLayerOpacity(entry, entry.key === activeFrameKey);
+        setFrameLayerOpacity(entry, entry.key === activeFrameKey, animate ? transitionMs : 0);
       });
       trimFrameCache(keepKeys);
       map.triggerRepaint();
