@@ -1,7 +1,7 @@
-import { CONFIG } from '../config.js?v=20261230-radar-cache-1';
+import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
-import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cache-1';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261230-radar-cache-1';
+import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cadence-1';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261230-radar-cadence-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -82,6 +82,7 @@ const elements = {
   latest: document.getElementById('radarPageLatest'),
   speed: document.getElementById('radarPageSpeed'),
   opacity: document.getElementById('radarPageOpacity'),
+  timelineSummary: document.getElementById('radarTimelineSummary'),
   basemap: document.getElementById('radarBasemap'),
   alertsToggle: document.getElementById('radarAlertsToggle'),
   fullscreen: document.getElementById('radarFullscreen'),
@@ -143,6 +144,27 @@ function prefetchFrames(index) {
   return preload;
 }
 
+function radarCadenceLabel() {
+  if (frames.length < 2) return 'cadence unavailable';
+  const gaps = frames.slice(1).map((frame, index) => frame.time - frames[index].time).filter((gap) => gap > 0);
+  if (!gaps.length) return 'cadence unavailable';
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const medianSeconds = sorted[Math.floor(sorted.length / 2)];
+  if (medianSeconds < 90) return `about ${Math.round(medianSeconds)} sec cadence`;
+  return `about ${Math.round(medianSeconds / 60)} min cadence`;
+}
+
+function radarCatalogLabel() {
+  return frames[0]?.timeSource === 'NOAA WMS time dimension' ? 'WMS observation frames' : 'observation frames';
+}
+
+function updateTimelineSummary(index) {
+  if (!elements.timelineSummary) return;
+  elements.timelineSummary.textContent = frames.length
+    ? `Observation ${index + 1} of ${frames.length} · ${radarCadenceLabel()}`
+    : 'Loading observation cadence…';
+}
+
 function updateFrameReadout(index) {
   const frame = frames[index];
   if (!frame) return;
@@ -152,6 +174,7 @@ function updateFrameReadout(index) {
   elements.age.textContent = formatRadarAge(frame.time);
   elements.age.dataset.stale = ((Date.now() - (frame.time * 1000)) / 60000) > 15 ? 'true' : 'false';
   elements.ingest.textContent = frame.ingestTime ? formatRadarDateTime(frame.ingestTime) : 'Not reported';
+  updateTimelineSummary(index);
   updateDataStatus();
 }
 
@@ -302,7 +325,7 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     radarController.setSpeed(Number(elements.speed.value));
     radarController.currentIndex = targetIndex;
     updateFrameReadout(targetIndex);
-    setStatus(`Updated ${region.label} radar · ${frames.length} observation frames`);
+    setStatus(`Updated ${region.label} radar · ${frames.length} ${radarCatalogLabel()} · ${radarCadenceLabel()}`);
     fetchAlerts(region).then((alertCount) => {
       if (token !== loadingToken || alertCount === null) return;
       activeAlertCount = alertCount;

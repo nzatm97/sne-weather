@@ -1,5 +1,5 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from '../../assets/vendor/maplibre-gl.mjs';
-import { CONFIG } from '../config.js?v=20261230-radar-cache-1';
+import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 
 const ALERT_SOURCE_ID = 'snezweather-nws-alerts';
 const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';

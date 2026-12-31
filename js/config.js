@@ -5,7 +5,10 @@ export const CONFIG = {
       // Contiguous United States extent used by the dedicated MRMS viewer.
       radarBounds: [[24.396308, -124.848974], [49.384358, -66.885444]],
       radarImageWidth: 1400,
-      maxRadarFrames: 20,
+      // The MRMS WMS advertises roughly two-minute observation epochs. Keep
+      // enough of those epochs for a useful recent loop without mounting all
+      // of them in MapLibre at once; radarCacheSize still bounds live layers.
+      maxRadarFrames: 60,
       // Keep the observed echoes prominent without hiding the basemap.
       radarOpacity: 0.9,
       radarFps: 2.2,

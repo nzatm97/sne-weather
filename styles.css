@@ -3014,6 +3014,12 @@ body {
   font-size: .68rem;
 }
 
+.radar-timeline-summary {
+  color: #d8edf9;
+  font-family: var(--font-mono);
+  font-size: .74rem;
+}
+
 .radar-dedicated-controls {
   display: grid;
   gap: .6rem;

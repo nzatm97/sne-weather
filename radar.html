@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/vendor/maplibre-gl.css" />
-    <link rel="stylesheet" href="styles.css?v=20261230-radar-status-1" />
+    <link rel="stylesheet" href="styles.css?v=20261230-radar-cadence-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -45,7 +45,7 @@
 
         <main class="app-content radar-page-content">
           <div class="status-row"><p id="radarPageStatus" class="status">Loading NOAA radar…</p><span class="data-note">Observations, not a forecast</span></div>
-          <section class="page-heading page-heading--compact radar-page-heading"><div><p class="eyebrow">Radar &amp; alerts</p><h1>Live radar</h1><p class="page-lede">A no-key NOAA/NWS MRMS composite reflectivity viewer for the Lower 48, with zoom-aware imagery and a bounded four-hour history.</p></div></section>
+          <section class="page-heading page-heading--compact radar-page-heading"><div><p class="eyebrow">Radar &amp; alerts</p><h1>Live radar</h1><p class="page-lede">A no-key NOAA/NWS MRMS composite reflectivity viewer for the Lower 48, with time steps taken from the WMS observation catalog and a bounded recent history.</p></div></section>
 
           <section id="radarViewer" class="radar-viewer radar-viewer--dedicated" aria-labelledby="radarViewerTitle">
             <div class="radar-dedicated-toolbar">
@@ -60,10 +60,10 @@
             <div class="radar-dedicated-controls">
               <div class="radar-control-row"><button id="radarPagePrev" class="btn btn-ghost" type="button">Prev</button><button id="radarPagePlay" class="btn btn-secondary" type="button">Play</button><button id="radarPageStop" class="btn btn-ghost" type="button">Stop</button><button id="radarPageNext" class="btn btn-ghost" type="button">Next</button><button id="radarPageLatest" class="btn btn-ghost" type="button">Latest</button><label class="radar-speed-control">Speed<select id="radarPageSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option><option value="8">8×</option><option value="10">10×</option></select></label><label class="radar-opacity-control">Opacity<input id="radarPageOpacity" type="range" min="0.35" max="1" value="0.9" step="0.05" aria-label="Radar opacity" /></label></div>
               <input id="radarPageRange" type="range" min="0" max="0" value="0" aria-label="Radar observation timeline" />
-              <div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
+              <div id="radarTimelineSummary" class="radar-timeline-summary" aria-live="polite">Loading observation cadence…</div><div class="radar-timeline-scale" aria-hidden="true"><span>Oldest available</span><span>Latest observation</span></div>
             </div>
             <div class="radar-metadata-row"><div><span>Observation</span><strong id="radarObservation">—</strong><span id="radarFrameLabel" class="sr-only">Loading observation…</span></div><div><span>Data age</span><strong id="radarAge">—</strong></div><div><span>Service ingest</span><strong id="radarIngest">—</strong></div><div class="radar-metadata-status"><span>Frame status</span><strong id="radarDataStatus" aria-live="polite">Requesting NOAA radar frames</strong></div><label class="radar-alert-toggle"><input id="radarAlertsToggle" type="checkbox" checked /> NWS alerts</label></div>
-            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The viewer starts with the Lower 48 composite and requests time-specific 512px raster tiles for the current map view as you pan or zoom. Adjacent frames are warmed in a bounded MapLibre cache for smoother playback. Observation age and stale-data status are shown below the map so the imagery stays visually stable during playback. The product’s native grid is approximately 1 km; zooming beyond that scale enlarges real observations rather than adding artificial detail.</p>
+            <p class="source-caption">Source: <a href="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_cref_qcd/ows" target="_blank" rel="noopener">NOAA/NWS MRMS composite-reflectivity WMS</a>. The timeline follows the WMS-published observation epochs rather than a separate metadata clock. The viewer requests time-specific 512px raster tiles for the current map view as you pan or zoom, and adjacent frames are warmed in a bounded MapLibre cache for smoother playback. Observation age and stale-data status are shown below the map so the imagery stays visually stable during playback. The product’s native grid is approximately 1 km; zooming beyond that scale enlarges real observations rather than adding artificial detail.</p>
           </section>
 
           <section class="radar-notes-grid" aria-label="Radar notes">
@@ -77,6 +77,6 @@
     <nav class="mobile-nav" aria-label="Mobile navigation"><a href="index.html"><span class="nav-icon nav-icon--forecast" aria-hidden="true"></span>Forecast</a><a class="is-active" href="radar.html"><span class="nav-icon nav-icon--radar" aria-hidden="true"></span>Radar</a><a href="model-lab.html"><span class="nav-icon nav-icon--models" aria-hidden="true"></span>Models</a><a href="watershed.html"><span class="nav-icon nav-icon--water" aria-hidden="true"></span>Explore</a></nav>
 
     <script type="module" src="js/appShell.js?v=20261229-science-1"></script>
-    <script type="module" src="js/radar/radar-page.js?v=20261230-radar-cache-1"></script>
+    <script type="module" src="js/radar/radar-page.js?v=20261230-radar-cadence-1"></script>
   </body>
 </html>
