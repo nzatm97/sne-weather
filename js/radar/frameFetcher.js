@@ -1,9 +1,10 @@
 import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 import { getCached, setCached } from '../cache.js';
+import { getRadarProduct } from './radarProducts.js?v=20261231-radar-products-1';
 
 const QUERY_FIELDS = ['idp_validtime', 'idp_validendtime', 'idp_filedate', 'idp_ingestdate'];
-const WMS_TIME_CACHE_KEY = 'mrms-wms-times-v2';
-const FRAME_CATALOG_CACHE_KEY = 'mrms-frame-catalog-v2';
+const WMS_TIME_CACHE_KEY = 'mrms-wms-times-v3';
+const FRAME_CATALOG_CACHE_KEY = 'mrms-frame-catalog-v3';
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -80,7 +81,7 @@ async function fetchText(url, options = {}) {
   }
 }
 
-function normalizeFeatures(features) {
+function normalizeFeatures(features, product) {
   const byTime = new Map();
   const retrievedAt = Date.now();
   (features || []).forEach((feature) => {
@@ -105,7 +106,9 @@ function normalizeFeatures(features) {
     .map((frame) => ({
       ...frame,
       provider: 'NOAA/NWS MRMS',
-      product: 'Composite reflectivity',
+      product: product.description,
+      sourceKey: `mrms-${product.id}`,
+      source: product.source,
       retrievedAt
     }));
 }
@@ -124,7 +127,8 @@ function parseWmsTimeDimension(capabilitiesText) {
     .sort((a, b) => a - b);
 }
 
-async function fetchImageServerFrames(force) {
+async function fetchImageServerFrames(force, product) {
+  if (product.id !== 'mrms-reflectivity') return [];
   const cached = !force ? getCached('radar', 'mrms-metadata', CONFIG.cacheTtlMs.radar) : null;
   if (cached) return cached;
 
@@ -137,14 +141,15 @@ async function fetchImageServerFrames(force) {
     f: 'json'
   });
   const data = await fetchJson(`${CONFIG.endpoints.radarQuery}?${params.toString()}`);
-  const frames = normalizeFeatures(data.features);
+  const frames = normalizeFeatures(data.features, product);
   if (frames.length < 2) throw new Error('NOAA radar returned fewer than two usable observation frames.');
   setCached('radar', 'mrms-metadata', frames);
   return frames;
 }
 
-async function fetchWmsTimes(force) {
-  const cached = !force ? getCached('radar', WMS_TIME_CACHE_KEY, CONFIG.cacheTtlMs.radar) : null;
+async function fetchWmsTimes(force, product) {
+  const cacheKey = `${WMS_TIME_CACHE_KEY}-${product.id}`;
+  const cached = !force ? getCached('radar', cacheKey, CONFIG.cacheTtlMs.radar) : null;
   if (cached?.length >= 2) return cached;
 
   const params = new URLSearchParams({
@@ -152,11 +157,11 @@ async function fetchWmsTimes(force) {
     version: '1.3.0',
     request: 'GetCapabilities'
   });
-  const capabilitiesText = await fetchText(`${CONFIG.endpoints.radarWms}?${params.toString()}`);
+  const capabilitiesText = await fetchText(`${product.source.endpoint}?${params.toString()}`);
   const times = parseWmsTimeDimension(capabilitiesText);
   if (times.length < 2) throw new Error('NOAA radar WMS did not publish enough time steps.');
   const recentTimes = times.slice(-CONFIG.map.maxRadarFrames);
-  setCached('radar', WMS_TIME_CACHE_KEY, recentTimes);
+  setCached('radar', cacheKey, recentTimes);
   return recentTimes;
 }
 
@@ -167,14 +172,16 @@ function nearestMetadataFrame(time, metadataFrames) {
   }, null);
 }
 
-function mergeWmsTimesWithMetadata(times, metadataFrames) {
+function mergeWmsTimesWithMetadata(times, metadataFrames, product) {
   return times.map((time) => {
     const metadata = nearestMetadataFrame(time, metadataFrames);
     return {
       ...(metadata || {}),
       time,
       provider: 'NOAA/NWS MRMS',
-      product: 'Composite reflectivity',
+      product: product.description,
+      sourceKey: `mrms-${product.id}`,
+      source: product.source,
       timeSource: 'NOAA WMS time dimension'
     };
   });
@@ -213,20 +220,24 @@ export function formatRadarFrameLabel(frame) {
 export async function fetchRadarFrames(options = {}) {
   const {
     force = false,
+    productId = 'mrms-reflectivity',
     bounds = CONFIG.map.radarBounds,
     width = CONFIG.map.radarImageWidth
   } = options;
-  const cached = !force ? getCached('radar', FRAME_CATALOG_CACHE_KEY, CONFIG.cacheTtlMs.radar) : null;
+  const product = getRadarProduct(productId);
+  if (product.scope !== 'national') throw new Error(`${product.label} is not a national MRMS product.`);
+  const catalogCacheKey = `${FRAME_CATALOG_CACHE_KEY}-${product.id}`;
+  const cached = !force ? getCached('radar', catalogCacheKey, CONFIG.cacheTtlMs.radar) : null;
   if (cached?.length >= 2) return frameImages(cached, bounds, width);
 
   const [metadataResult, wmsResult] = await Promise.allSettled([
-    fetchImageServerFrames(force),
-    fetchWmsTimes(force)
+    fetchImageServerFrames(force, product),
+    fetchWmsTimes(force, product)
   ]);
   const metadataFrames = metadataResult.status === 'fulfilled' ? metadataResult.value : [];
   const wmsTimes = wmsResult.status === 'fulfilled' ? wmsResult.value : [];
   const frames = wmsTimes.length >= 2
-    ? mergeWmsTimesWithMetadata(wmsTimes, metadataFrames)
+    ? mergeWmsTimesWithMetadata(wmsTimes, metadataFrames, product)
     : metadataFrames;
 
   if (frames.length < 2) {
@@ -234,8 +245,9 @@ export async function fetchRadarFrames(options = {}) {
     throw error instanceof Error ? error : new Error('NOAA radar returned fewer than two usable observation frames.');
   }
 
-  setCached('radar', FRAME_CATALOG_CACHE_KEY, frames);
+  setCached('radar', catalogCacheKey, frames);
   console.info('[radar] NOAA MRMS WMS timeline loaded', {
+    product: product.id,
     count: frames.length,
     first: frames[0].time,
     last: frames.at(-1).time,

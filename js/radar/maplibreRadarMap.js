@@ -442,7 +442,7 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
   });
   map.on('idle', () => onFrameIdle?.());
   map.on('error', (event) => {
-    if (event?.sourceId?.startsWith('snezweather-mrms-') || event?.source?.id?.startsWith('snezweather-mrms-')) {
+    if (event?.sourceId?.startsWith('snezweather-radar-') || event?.source?.id?.startsWith('snezweather-radar-')) {
       onError?.(event.error || new Error('NOAA radar tile request failed.'));
     }
   });

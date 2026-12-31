@@ -1,8 +1,9 @@
 import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cadence-1';
-import { fetchStationRadarFrames, getStationRadar, nearestStationForLocation } from './stationFrameFetcher.js?v=20261231-radar-stations-2';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261231-radar-stations-2';
+import { fetchRadarStationCatalog, fetchStationRadarFrames, getStationRadar, nearestStationForLocation } from './stationFrameFetcher.js?v=20261231-radar-products-1';
+import { getRadarProduct, RADAR_PRODUCTS } from './radarProducts.js?v=20261231-radar-products-1';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261231-radar-products-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -68,6 +69,7 @@ const elements = {
   map: document.getElementById('radarPageMap'),
   stage: document.getElementById('radarMapStage'),
   title: document.getElementById('radarViewerTitle'),
+  viewerEyebrow: document.getElementById('radarViewerEyebrow'),
   frameLabel: document.getElementById('radarFrameLabel'),
   dataStatus: document.getElementById('radarDataStatus'),
   observation: document.getElementById('radarObservation'),
@@ -87,6 +89,9 @@ const elements = {
   opacity: document.getElementById('radarPageOpacity'),
   timelineSummary: document.getElementById('radarTimelineSummary'),
   basemap: document.getElementById('radarBasemap'),
+  legendTitle: document.getElementById('radarLegendTitle'),
+  legendBar: document.getElementById('radarLegendBar'),
+  legendLabels: document.getElementById('radarLegendLabels'),
   alertsToggle: document.getElementById('radarAlertsToggle'),
   fullscreen: document.getElementById('radarFullscreen'),
   currentLocation: document.getElementById('radarCurrentLocation'),
@@ -111,33 +116,106 @@ function getActiveRegion() {
 }
 
 function isStationProduct() {
-  return elements.product.value === 'station-reflectivity';
+  return activeProduct().scope === 'station';
+}
+
+function activeProduct() {
+  return getRadarProduct(elements.product.value);
 }
 
 function activeStation() {
   return getStationRadar(elements.station.value);
 }
 
-function getActiveView() {
+function getActiveView(station = activeStation()) {
   if (!isStationProduct()) return getActiveRegion();
-  const station = activeStation();
   return {
     label: station.label,
     bounds: station.bounds,
-    alertsArea: REGIONS.northeast.alertsArea,
+    alertsArea: null,
     maxZoom: 9
   };
 }
 
-function radarSourceLabel() {
-  return isStationProduct() ? `NOAA/NWS ${activeStation().id} SR_BREF` : 'NOAA/NWS MRMS';
+function radarSourceLabel(product = activeProduct(), station = activeStation()) {
+  return product.scope === 'station'
+    ? `NOAA/NWS ${station.id} ${product.shortLabel}`
+    : `NOAA/NWS ${product.shortLabel}`;
+}
+
+function renderProductOptions() {
+  const selected = elements.product.value || 'mrms-reflectivity';
+  elements.product.replaceChildren();
+  const groups = [
+    { label: 'National MRMS mosaics', products: RADAR_PRODUCTS.filter((product) => product.scope === 'national') },
+    { label: 'NEXRAD station products', products: RADAR_PRODUCTS.filter((product) => product.scope === 'station') }
+  ];
+  groups.forEach((group) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = group.label;
+    group.products.forEach((product) => {
+      const option = document.createElement('option');
+      option.value = product.id;
+      option.textContent = product.label;
+      optgroup.append(option);
+    });
+    elements.product.append(optgroup);
+  });
+  elements.product.value = RADAR_PRODUCTS.some((product) => product.id === selected) ? selected : 'mrms-reflectivity';
+}
+
+function renderStationOptions(stations, selectedId = elements.station.value) {
+  const selected = stations.some((station) => station.id === selectedId) ? selectedId : stations[0]?.id;
+  elements.station.replaceChildren();
+  stations.forEach((station) => {
+    const option = document.createElement('option');
+    option.value = station.id;
+    option.textContent = station.label;
+    elements.station.append(option);
+  });
+  if (selected) elements.station.value = selected;
+}
+
+let stationCatalogLoading = false;
+async function ensureStationCatalog() {
+  if (stationCatalogLoading) return;
+  stationCatalogLoading = true;
+  try {
+    const stations = await fetchRadarStationCatalog();
+    renderStationOptions(stations);
+    if (!elements.station.dataset.userSelected) {
+      const nearest = nearestStationForLocation(readActiveLocation());
+      if (nearest) elements.station.value = nearest.id;
+    }
+  } catch (error) {
+    setStatus(`Nationwide radar catalog unavailable: ${error.message}`, true);
+  } finally {
+    stationCatalogLoading = false;
+  }
+}
+
+function updateLegend(product) {
+  if (!product.legend) return;
+  elements.legendTitle.textContent = product.legend.title;
+  elements.legendBar.style.background = product.legend.gradient;
+  elements.legendLabels.replaceChildren();
+  product.legend.labels.forEach((label) => {
+    const span = document.createElement('span');
+    span.textContent = label;
+    elements.legendLabels.append(span);
+  });
+  elements.legendLabels.style.gridTemplateColumns = `repeat(${product.legend.labels.length}, minmax(0, 1fr))`;
 }
 
 function updateProductControls() {
   const stationMode = isStationProduct();
+  const product = activeProduct();
   elements.stationControl.hidden = !stationMode;
   elements.region.disabled = stationMode;
+  elements.viewerEyebrow.textContent = `${product.scope === 'station' ? 'NEXRAD station' : 'MRMS national mosaic'} · ${product.shortLabel}`;
+  updateLegend(product);
   if (stationMode) {
+    ensureStationCatalog();
     const nearest = nearestStationForLocation(readActiveLocation());
     if (nearest && elements.station.value !== nearest.id && !elements.station.dataset.userSelected) {
       elements.station.value = nearest.id;
@@ -325,23 +403,27 @@ async function enterFullscreen() {
 async function loadRadar({ force = false, preserveTime = false, fit = false } = {}) {
   if (!(await ensureMap())) return;
   const token = ++loadingToken;
-  const view = getActiveView();
+  const product = activeProduct();
+  const station = product.scope === 'station' ? activeStation() : null;
+  const view = getActiveView(station || undefined);
+  const sourceLabel = radarSourceLabel(product, station || undefined);
   if (fit) fitMapToRegion(view);
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
   isLoadingRadar = true;
   activeAlertCount = null;
-  setStatus(`Loading ${view.label} ${radarSourceLabel()}…`);
-  setDataStatus(`Loading ${radarSourceLabel()} frame catalog and map tiles…`);
+  setStatus(`Loading ${view.label} ${sourceLabel}…`);
+  setDataStatus(`Loading ${sourceLabel} frame catalog and map tiles…`);
 
   try {
     const nextFrames = isStationProduct()
-      ? await fetchStationRadarFrames(activeStation().id, { force })
-      : await fetchRadarFrames({ force });
+      ? await fetchStationRadarFrames(station.id, product.id, { force })
+      : await fetchRadarFrames({ force, productId: product.id });
     if (token !== loadingToken) return;
     frames = nextFrames;
     elements.title.textContent = view.label;
-    elements.resolution.textContent = isStationProduct() ? 'NEXRAD SR_BREF · station WMS' : 'MRMS ~1 km · nearest';
+    elements.resolution.textContent = product.resolution;
+    updateLegend(product);
     elements.range.max = String(frames.length - 1);
     const previousIndex = previousTime ? frameIndexForTime(previousTime) : -1;
     const targetIndex = preserveTime && previousIndex >= 0 ? previousIndex : frames.length - 1;
@@ -367,7 +449,7 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     radarController.setSpeed(Number(elements.speed.value));
     radarController.currentIndex = targetIndex;
     updateFrameReadout(targetIndex);
-    setStatus(`Updated ${view.label} · ${radarSourceLabel()} · ${frames.length} ${radarCatalogLabel()} · ${radarCadenceLabel()}`);
+    setStatus(`Updated ${view.label} · ${sourceLabel} · ${frames.length} ${radarCatalogLabel()} · ${radarCadenceLabel()}`);
     fetchAlerts(view).then((alertCount) => {
       if (token !== loadingToken || alertCount === null) return;
       activeAlertCount = alertCount;
@@ -466,6 +548,7 @@ if (currentLocationRegion()) {
   activeRegion = 'current-location';
   elements.region.value = activeRegion;
 }
+renderProductOptions();
 updateProductControls();
 updateFullscreenControls();
 loadRadar({ fit: true });
