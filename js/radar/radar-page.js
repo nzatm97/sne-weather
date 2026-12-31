@@ -1,8 +1,8 @@
 import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cadence-1';
-import { fetchStationRadarFrames, getStationRadar, nearestStationForLocation } from './stationFrameFetcher.js?v=20261231-radar-stations-1';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261231-radar-stations-1';
+import { fetchStationRadarFrames, getStationRadar, nearestStationForLocation } from './stationFrameFetcher.js?v=20261231-radar-stations-2';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261231-radar-stations-2';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {

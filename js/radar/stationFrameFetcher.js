@@ -3,8 +3,9 @@ import { getCached, setCached } from '../cache.js';
 
 const STATION_CATALOG_CACHE_KEY = 'nexrad-station-catalog-v1';
 
-// These stations provide useful overlap across Southern New England and the
-// Mid-Atlantic while keeping the first station phase intentionally bounded.
+// These stations provide useful overlap across Southern New England, the
+// Mid-Atlantic, and the San Francisco Bay Area while keeping the station
+// phase intentionally bounded.
 // The WMS products are NWS SR_BREF station products, not a cosmetic zoom of
 // the national MRMS composite.
 export const STATION_RADARS = [
@@ -52,6 +53,15 @@ export const STATION_RADARS = [
     latitude: 38.976, longitude: -77.488,
     bounds: [[36.55, -81.45], [41.35, -73.45]],
     coverage: 'Mid-Atlantic'
+  },
+  {
+    id: 'KMUX',
+    label: 'KMUX · San Francisco Bay Area, CA',
+    service: 'kmux',
+    layer: 'kmux_sr_bref',
+    latitude: 37.155, longitude: -121.898,
+    bounds: [[34.75, -125.65], [40.05, -117.75]],
+    coverage: 'San Francisco Bay Area'
   }
 ];
 
