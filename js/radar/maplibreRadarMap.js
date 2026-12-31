@@ -1,35 +1,44 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from '../../assets/vendor/maplibre-gl.mjs';
-import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
+import { CONFIG } from '../config.js?v=20261231-radar-stations-1';
 
 const ALERT_SOURCE_ID = 'snezweather-nws-alerts';
 const ALERT_FILL_LAYER_ID = 'snezweather-nws-alert-fill';
 const ALERT_LINE_LAYER_ID = 'snezweather-nws-alert-line';
 const COASTLINE_LAYER_ID = 'snezweather-geography-coastlines';
 const BOUNDARY_LAYER_ID = 'snezweather-geography-boundaries';
-const WMS_ENDPOINT = CONFIG.endpoints.radarWms;
-const WMS_LAYER = 'conus_cref_qcd';
 const WMS_TILE_SIZE = 512;
+const DEFAULT_SOURCE = {
+  endpoint: CONFIG.endpoints.radarWms,
+  layer: 'conus_cref_qcd',
+  style: 'radar_reflectivity',
+  attribution: 'NOAA/NWS MRMS'
+};
 
 function mapBounds(bounds) {
   const [[south, west], [north, east]] = bounds;
   return [[west, south], [east, north]];
 }
 
-function radarRasterTileUrl(timeMs = 0) {
+function radarRasterTileUrl(timeMs = 0, source = DEFAULT_SOURCE) {
   const timeParam = timeMs ? `&TIME=${encodeURIComponent(new Date(timeMs).toISOString())}` : '';
-  return `${WMS_ENDPOINT}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${WMS_LAYER}&STYLES=radar_reflectivity&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=${WMS_TILE_SIZE}&HEIGHT=${WMS_TILE_SIZE}&TILED=TRUE${timeParam}`;
+  const endpoint = source?.endpoint || DEFAULT_SOURCE.endpoint;
+  const layer = source?.layer || DEFAULT_SOURCE.layer;
+  const style = source?.style || DEFAULT_SOURCE.style;
+  return `${endpoint}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${encodeURIComponent(layer)}&STYLES=${encodeURIComponent(style)}&FORMAT=image/png&TRANSPARENT=TRUE&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=${WMS_TILE_SIZE}&HEIGHT=${WMS_TILE_SIZE}&TILED=TRUE${timeParam}`;
 }
 
 function frameKey(frame) {
-  return String(Number(frame?.time) || '');
+  const sourceKey = frame?.sourceKey || 'mrms-conus-cref';
+  const time = String(Number(frame?.time) || '');
+  return `${sourceKey}-${time}`;
 }
 
 function frameSourceId(key) {
-  return `snezweather-mrms-${key}`;
+  return `snezweather-radar-${key}`;
 }
 
 function frameLayerId(key) {
-  return `snezweather-mrms-layer-${key}`;
+  return `snezweather-radar-layer-${key}`;
 }
 
 function alertColor(severity = '') {
@@ -204,11 +213,11 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
     if (!map.getSource(entry.sourceId)) {
       map.addSource(entry.sourceId, {
         type: 'raster',
-        tiles: [radarRasterTileUrl(entry.time * 1000)],
+        tiles: [radarRasterTileUrl(entry.time * 1000, entry.source)],
         tileSize: WMS_TILE_SIZE,
         minzoom: 0,
         maxzoom: 12,
-        attribution: 'NOAA/NWS MRMS'
+        attribution: entry.source?.attribution || DEFAULT_SOURCE.attribution
       });
     }
     if (!map.getLayer(entry.layerId)) {
@@ -362,7 +371,14 @@ export function createRadarMap({ container, bounds = CONFIG.map.radarBounds, bas
     }
     const sourceId = frameSourceId(key);
     const layerId = frameLayerId(key);
-    const entry = { key, sourceId, layerId, time: Number(frame.time), lastUsed: ++cacheClock };
+    const entry = {
+      key,
+      sourceId,
+      layerId,
+      time: Number(frame.time),
+      source: frame.source || DEFAULT_SOURCE,
+      lastUsed: ++cacheClock
+    };
     frameLayers.set(key, entry);
     mountFrameLayer(entry);
     return entry;

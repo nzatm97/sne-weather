@@ -1,7 +1,8 @@
 import { CONFIG } from '../config.js?v=20261230-radar-cadence-1';
 import { normalizeStoredPlace } from '../search.js?v=20261229-location-cleanup-2';
 import { fetchRadarFrames, formatRadarAge, formatRadarDateTime, formatRadarFrameLabel } from './frameFetcher.js?v=20261230-radar-cadence-1';
-import { createRadarMap } from './maplibreRadarMap.js?v=20261230-radar-geo-1';
+import { fetchStationRadarFrames, getStationRadar, nearestStationForLocation } from './stationFrameFetcher.js?v=20261231-radar-stations-1';
+import { createRadarMap } from './maplibreRadarMap.js?v=20261231-radar-stations-1';
 import { RadarController } from './radarController.js?v=20261225-snezweather-6';
 
 const REGIONS = {
@@ -74,6 +75,8 @@ const elements = {
   ingest: document.getElementById('radarIngest'),
   region: document.getElementById('radarRegion'),
   product: document.getElementById('radarProduct'),
+  stationControl: document.getElementById('radarStationControl'),
+  station: document.getElementById('radarStation'),
   range: document.getElementById('radarPageRange'),
   prev: document.getElementById('radarPagePrev'),
   play: document.getElementById('radarPagePlay'),
@@ -87,7 +90,8 @@ const elements = {
   alertsToggle: document.getElementById('radarAlertsToggle'),
   fullscreen: document.getElementById('radarFullscreen'),
   currentLocation: document.getElementById('radarCurrentLocation'),
-  pseudoExit: document.getElementById('radarPseudoExit')
+  pseudoExit: document.getElementById('radarPseudoExit'),
+  resolution: document.getElementById('radarResolution')
 };
 
 let radarMap = null;
@@ -104,6 +108,41 @@ const alertCache = new Map();
 
 function getActiveRegion() {
   return activeRegion === 'current-location' ? (currentLocationRegion() || REGIONS.conus) : REGIONS[activeRegion];
+}
+
+function isStationProduct() {
+  return elements.product.value === 'station-reflectivity';
+}
+
+function activeStation() {
+  return getStationRadar(elements.station.value);
+}
+
+function getActiveView() {
+  if (!isStationProduct()) return getActiveRegion();
+  const station = activeStation();
+  return {
+    label: station.label,
+    bounds: station.bounds,
+    alertsArea: REGIONS.northeast.alertsArea,
+    maxZoom: 9
+  };
+}
+
+function radarSourceLabel() {
+  return isStationProduct() ? `NOAA/NWS ${activeStation().id} SR_BREF` : 'NOAA/NWS MRMS';
+}
+
+function updateProductControls() {
+  const stationMode = isStationProduct();
+  elements.stationControl.hidden = !stationMode;
+  elements.region.disabled = stationMode;
+  if (stationMode) {
+    const nearest = nearestStationForLocation(readActiveLocation());
+    if (nearest && elements.station.value !== nearest.id && !elements.station.dataset.userSelected) {
+      elements.station.value = nearest.id;
+    }
+  }
 }
 
 function setStatus(message, isError = false) {
@@ -155,7 +194,7 @@ function radarCadenceLabel() {
 }
 
 function radarCatalogLabel() {
-  return frames[0]?.timeSource === 'NOAA WMS time dimension' ? 'WMS observation frames' : 'observation frames';
+  return frames[0]?.timeSource?.includes('WMS time dimension') ? 'WMS observation frames' : 'observation frames';
 }
 
 function updateTimelineSummary(index) {
@@ -214,7 +253,7 @@ async function ensureMap() {
     bounds: CONFIG.map.radarBounds,
     basemap: elements.basemap.value,
     onError: () => {
-      elements.dataStatus.textContent = 'NOAA MRMS tile warning: some map tiles could not load; pan or zoom to retry.';
+      elements.dataStatus.textContent = 'NOAA radar tile warning: some tiles could not load; pan or zoom to retry.';
     },
     // MapLibre can emit several idle events while a WMS frame is being
     // mounted. Do not rewrite the status on those events: the data-age
@@ -286,25 +325,28 @@ async function enterFullscreen() {
 async function loadRadar({ force = false, preserveTime = false, fit = false } = {}) {
   if (!(await ensureMap())) return;
   const token = ++loadingToken;
-  const region = getActiveRegion();
-  if (fit) fitMapToRegion(region);
+  const view = getActiveView();
+  if (fit) fitMapToRegion(view);
   const previousTime = frames[Number(elements.range.value)]?.time;
   radarController?.pause();
   isLoadingRadar = true;
   activeAlertCount = null;
-  setStatus(`Loading ${region.label} NOAA MRMS radar…`);
-  setDataStatus('Loading NOAA MRMS frame catalog and map tiles…');
+  setStatus(`Loading ${view.label} ${radarSourceLabel()}…`);
+  setDataStatus(`Loading ${radarSourceLabel()} frame catalog and map tiles…`);
 
   try {
-    const nextFrames = await fetchRadarFrames({ force });
+    const nextFrames = isStationProduct()
+      ? await fetchStationRadarFrames(activeStation().id, { force })
+      : await fetchRadarFrames({ force });
     if (token !== loadingToken) return;
     frames = nextFrames;
-    elements.title.textContent = region.label;
+    elements.title.textContent = view.label;
+    elements.resolution.textContent = isStationProduct() ? 'NEXRAD SR_BREF · station WMS' : 'MRMS ~1 km · nearest';
     elements.range.max = String(frames.length - 1);
     const previousIndex = previousTime ? frameIndexForTime(previousTime) : -1;
     const targetIndex = preserveTime && previousIndex >= 0 ? previousIndex : frames.length - 1;
     const ready = await radarMap.setFrame(frames[targetIndex], { preload: prefetchFrames(targetIndex) });
-    if (!ready) throw new Error('NOAA returned radar metadata, but the MRMS map source could not be mounted.');
+    if (!ready) throw new Error('NOAA returned radar metadata, but the selected radar map source could not be mounted.');
 
     radarController = new RadarController({
       getFrameCount: () => frames.length,
@@ -325,8 +367,8 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
     radarController.setSpeed(Number(elements.speed.value));
     radarController.currentIndex = targetIndex;
     updateFrameReadout(targetIndex);
-    setStatus(`Updated ${region.label} radar · ${frames.length} ${radarCatalogLabel()} · ${radarCadenceLabel()}`);
-    fetchAlerts(region).then((alertCount) => {
+    setStatus(`Updated ${view.label} · ${radarSourceLabel()} · ${frames.length} ${radarCatalogLabel()} · ${radarCadenceLabel()}`);
+    fetchAlerts(view).then((alertCount) => {
       if (token !== loadingToken || alertCount === null) return;
       activeAlertCount = alertCount;
       updateDataStatus();
@@ -341,6 +383,7 @@ async function loadRadar({ force = false, preserveTime = false, fit = false } = 
 }
 
 elements.region.addEventListener('change', () => {
+  if (isStationProduct()) return;
   activeRegion = elements.region.value;
   if (activeRegion === 'current-location' && !currentLocationRegion()) {
     activeRegion = 'conus';
@@ -351,6 +394,17 @@ elements.region.addEventListener('change', () => {
   loadRadar({ preserveTime: true, fit: true });
 });
 elements.currentLocation.addEventListener('click', () => {
+  if (isStationProduct()) {
+    const nearest = nearestStationForLocation(readActiveLocation());
+    if (!nearest) {
+      setStatus('Choose a location on the Forecast page first, then return to use the nearest station.', true);
+      return;
+    }
+    elements.station.value = nearest.id;
+    elements.station.dataset.userSelected = '';
+    loadRadar({ force: true, preserveTime: false, fit: true });
+    return;
+  }
   if (!currentLocationRegion()) {
     setStatus('Choose a location on the Forecast page first, then return to use Current location.', true);
     return;
@@ -358,6 +412,14 @@ elements.currentLocation.addEventListener('click', () => {
   activeRegion = 'current-location';
   elements.region.value = activeRegion;
   loadRadar({ preserveTime: true, fit: true });
+});
+elements.product.addEventListener('change', () => {
+  updateProductControls();
+  loadRadar({ force: true, preserveTime: false, fit: true });
+});
+elements.station.addEventListener('change', () => {
+  elements.station.dataset.userSelected = 'true';
+  loadRadar({ force: true, preserveTime: false, fit: true });
 });
 elements.prev.addEventListener('click', async () => { radarController?.pause(); await radarController?.step(-1); });
 elements.next.addEventListener('click', async () => { radarController?.pause(); await radarController?.step(1); });
@@ -404,5 +466,6 @@ if (currentLocationRegion()) {
   activeRegion = 'current-location';
   elements.region.value = activeRegion;
 }
+updateProductControls();
 updateFullscreenControls();
 loadRadar({ fit: true });
