@@ -46,12 +46,12 @@ native grid; zooming changes only screen styling, not the underlying values.
 MapLibre draws the barbs as a separate overlay and
 recalculates their screen geometry during camera movement. The PNG therefore
 remains a scalar field rather than locking contours or barbs to one raster
-zoom level. The color fill uses the native scalar sidecar with a fixed,
-field-specific meteorological display range, then applies only screen-space
-interpolation. This keeps a colder value visually colder across forecast
-frames instead of re-normalizing each PNG to its own minimum and maximum.
-It is a visual interpolation only, not data assimilation or invented spatial
-detail, and the native-grid resolution remains disclosed.
+zoom level. The visible scientific color fill remains the Cartopy-generated
+PNG with a fixed, field-specific meteorological display range. The scalar
+sidecar is used for native-grid probes and interactive contour geometry, so
+the numeric values remain tied to the same published field while the already
+validated PNG projection stays on screen. No artificial smoothing or data
+assimilation is introduced, and the native-grid resolution remains disclosed.
 If no manifest is published, the same controls continue
 through the explicit provider-managed live adapter. The browser does not
 invent a cycle timestamp or silently substitute live values for a selected

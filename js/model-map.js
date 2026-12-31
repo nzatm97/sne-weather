@@ -10,7 +10,7 @@ import {
   nearestArtifactFrame,
   resolveArtifactUrl,
   validTimeFromLocations
-} from './model-run.js?v=20261230-model-probe-2';
+} from './model-run.js?v=20261230-model-artifact-4';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -1576,18 +1576,21 @@ export function createModelViewer({
       }
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = payload;
-      // The sidecar is the authoritative native-grid field. Render it with
-      // the fixed browser legend range so the visible field and numeric probe
-      // remain comparable, including for artifacts built before the pipeline
-      // adopted explicit Matplotlib normalization.
-      renderer.setArtifactData(payload, field);
-      if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'none');
+      // Keep the Cartopy-generated PNG as the visible scientific plot. The
+      // scalar sidecar is still authoritative for the selected-location and
+      // map-probe values, while the PNG preserves the projection and visual
+      // treatment that was already validated against the basemap.
+      renderer.clear();
+      if (map.getLayer(ARTIFACT_LAYER_ID)) {
+        map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'visible');
+      }
       updateLocationProbeFromScalar(field);
       updateArtifactContours(payload, field);
     } catch (error) {
       if (token !== artifactScalarToken) return;
       artifactScalarPayload = null;
       renderer.clear();
+      if (map.getLayer(ARTIFACT_LAYER_ID)) map.setLayoutProperty(ARTIFACT_LAYER_ID, 'visibility', 'visible');
       const contourSource = map.getSource(ARTIFACT_CONTOUR_SOURCE_ID);
       contourSource?.setData(emptyContourFeatureCollection());
       if (map.getLayer(ARTIFACT_CONTOUR_LAYER_ID)) map.setLayoutProperty(ARTIFACT_CONTOUR_LAYER_ID, 'visibility', 'none');
