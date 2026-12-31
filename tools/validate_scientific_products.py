@@ -4,6 +4,11 @@
 The validator is intentionally local. It checks the manifest contract, frame
 paths, PNG signatures, optional frame-data sidecars, duplicate forecast hours,
 and the absence of raw GRIB2 files in the website-facing output directory.
+
+The validator also checks the temporal contract: when a reviewed run declares
+an issue time, every frame's valid time must agree with its forecast hour. A
+viewer should never be allowed to show a frame whose colors, probe value, and
+metadata describe different times.
 """
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -35,6 +40,16 @@ def valid_time(value) -> bool:
     except ValueError:
         return False
     return True
+
+
+def parsed_time(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 
 def valid_bbox(value) -> bool:
@@ -192,6 +207,9 @@ def main() -> int:
 
             for run in runs:
                 run_id = run.get("id", "<unnamed run>")
+                issue_time = parsed_time(run.get("issueTime"))
+                if run.get("issueTime") is not None and issue_time is None:
+                    fail(errors, f"{run_id}: invalid issueTime {run.get('issueTime')!r}.")
                 products = run.get("products")
                 if not isinstance(products, list) or not products:
                     fail(errors, f"{run_id}: no products published.")
@@ -208,6 +226,7 @@ def main() -> int:
                         fail(errors, f"{run_id}/{product_id}: no frames published.")
                         continue
                     hours = []
+                    valid_times = []
                     for frame in frames:
                         hour = frame.get("forecastHour")
                         source = frame.get("src")
@@ -217,6 +236,13 @@ def main() -> int:
                             hours.append(int(hour))
                         if not valid_time(frame.get("validTime")):
                             fail(errors, f"{run_id}/{product_id}: invalid validTime {frame.get('validTime')!r}.")
+                        frame_time = parsed_time(frame.get("validTime"))
+                        if frame_time is not None:
+                            valid_times.append(frame_time)
+                        if issue_time is not None and frame_time is not None and isinstance(hour, (int, float)):
+                            expected = issue_time + timedelta(hours=int(hour))
+                            if abs((frame_time - expected).total_seconds()) > 60:
+                                fail(errors, f"{run_id}/{product_id}: validTime does not match issueTime + forecastHour for +{int(hour)}h.")
                         if not valid_bbox(frame.get("bbox")):
                             fail(errors, f"{run_id}/{product_id}: invalid frame bounds.")
                         if not isinstance(source, str) or not source:
@@ -244,6 +270,10 @@ def main() -> int:
                                 validate_frame_data(root, data_source, errors, f"{run_id}/{product_id}/{data_key}")
                     if len(hours) != len(set(hours)):
                         fail(errors, f"{run_id}/{product_id}: duplicate forecast hours.")
+                    if hours and hours != sorted(hours):
+                        fail(errors, f"{run_id}/{product_id}: forecast hours are not sorted.")
+                    if valid_times and valid_times != sorted(valid_times):
+                        fail(errors, f"{run_id}/{product_id}: valid times are not monotonic.")
 
     raw_files = [path for path in root.rglob("*") if path.is_file() and ".grib" in path.name.lower()]
     if raw_files:

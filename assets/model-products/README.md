@@ -47,6 +47,12 @@ browser can distinguish a fixed scientific artifact from the live provider
 fallback. Future processing automation can replace this directory with the
 same manifest contract without requiring a Model Lab frontend rewrite.
 
+The safe promotion sequence is: select a complete cycle, download to a
+temporary directory, render into a staging catalog, run the validator, and
+atomically swap the validated catalog into place. The pipeline wrapper also
+checks that every requested forecast hour exists for every published product.
+If any step fails, the last reviewed catalog remains in place.
+
 The repeatable pipeline uses scientific-only frames by default for Model Lab.
 In that mode, color fills use display-only linear raster resampling and
 contours are drawn from the native grid as a separate MapLibre overlay. This

@@ -7,10 +7,11 @@ import {
   getArtifactRunTimeIssues,
   getLiveRunOption,
   getRunOptions,
+  LIVE_MODEL_RUN_ID,
   nearestArtifactFrame,
   resolveArtifactUrl,
   validTimeFromLocations
-} from './model-run.js?v=20261230-model-artifact-4';
+} from './model-run.js?v=20261231-model-pipeline-1';
 
 const NDFD_TEMP_SERVICE = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer/export';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -855,6 +856,42 @@ export function getModelMapOptions() {
 
 export function getModelRunOptions(modelId = '', manifest = null) {
   return getRunOptions(modelId, manifest);
+}
+
+const LIVE_PRODUCT_OPTIONS = [
+  ['temperature', '2 m temperature + wind'],
+  ['pressureMsl', 'MSLP + surface wind'],
+  ['precipAmountIn', 'Hourly precipitation'],
+  ['snowAmountIn', 'Snowfall'],
+  ['temperature850hPa', '850-hPa temperature + heights'],
+  ['height500hPa', '500-hPa heights + wind'],
+  ['temperature500hPa', '500-hPa temperature + heights'],
+  ['humidity700hPa', '700-hPa relative humidity + wind'],
+  ['windSpeed300hPa', '300-hPa jet wind + heights'],
+  ['apparentTemp', 'Feels like'],
+  ['dewPoint', 'Dew point'],
+  ['windSpeedMph', '10-m wind speed'],
+  ['windGustMph', 'Wind gusts'],
+  ['cape', 'Surface CAPE']
+];
+
+export function getModelProductOptions(modelId = 'gfs', runId = LIVE_MODEL_RUN_ID, manifest = null) {
+  if (runId !== LIVE_MODEL_RUN_ID) {
+    const run = getArtifactRuns(manifest, modelId).find((item) => item.id === runId);
+    const products = Array.isArray(run?.products) ? run.products : [];
+    return products
+      .filter((product) => FIELD_CONFIG[product.id] && Array.isArray(product.frames) && product.frames.length)
+      .map((product) => ({
+        id: product.id,
+        label: product.title || FIELD_CONFIG[product.id].label,
+        unit: product.unit || FIELD_CONFIG[product.id].unit,
+        sourceMode: 'artifact'
+      }));
+  }
+  if (modelId === 'ndfd') return [{ id: 'temperature', label: '2 m temperature', unit: '°F', sourceMode: 'live-grid' }];
+  return LIVE_PRODUCT_OPTIONS
+    .filter(([id]) => FIELD_CONFIG[id])
+    .map(([id, label]) => ({ id, label, unit: FIELD_CONFIG[id].unit, sourceMode: 'live-grid' }));
 }
 
 export function createModelViewer({

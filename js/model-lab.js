@@ -2,8 +2,8 @@ import { CONFIG } from './config.js';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource } from './forecast/providerRegistry.js?v=20261229-science-1';
 import { getModelCatalogEntry, MODEL_CATALOG, SUPPORTED_MODEL_CATALOG } from './forecast/modelCatalog.js?v=20261229-science-3';
-import { createModelViewer, getModelMapOptions, getModelRunOptions } from './model-map.js?v=20261230-model-palette-1';
-import { loadModelRunManifest } from './model-run.js?v=20261230-model-artifact-4';
+import { createModelViewer, getModelMapOptions, getModelProductOptions, getModelRunOptions } from './model-map.js?v=20261231-model-pipeline-1';
+import { formatValidTime, loadModelRunManifest } from './model-run.js?v=20261231-model-pipeline-1';
 import { formatEtHourLabel, getEtDateKey, getEtHourKey, formatWeekdayFromDateKey } from './time/easternTime.js';
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
@@ -132,6 +132,17 @@ function renderSpatialRunOptions(modelId = elements.spatialModel.value, manifest
   elements.spatialRun.innerHTML = options.map((run) => `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}</option>`).join('');
   const preferred = options.find((run) => run.sourceMode === 'artifact') || options[0];
   if (preferred) elements.spatialRun.value = preferred.id;
+}
+
+function renderSpatialProductOptions(modelId = elements.spatialModel.value, runId = elements.spatialRun.value, manifest = null) {
+  const options = getModelProductOptions(modelId, runId, manifest);
+  const current = elements.spatialProduct.value;
+  elements.spatialProduct.innerHTML = options.map((product) => (
+    `<option value="${escapeHtml(product.id)}">${escapeHtml(product.label)}</option>`
+  )).join('');
+  const preferred = options.find((product) => product.id === current) || options[0];
+  if (preferred) elements.spatialProduct.value = preferred.id;
+  return preferred?.id || '';
 }
 
 function updateTimelineValue(value = elements.spatialHour.value) {
@@ -332,7 +343,8 @@ if (elements.backendStatus) {
   if (artifactManifest?.runs?.length) {
     const runCount = artifactManifest.runs.length;
     elements.backendStatus.classList.add('is-artifact');
-    elements.backendStatus.textContent = `Fixed-cycle artifact catalog active · ${runCount} reviewed model run${runCount === 1 ? '' : 's'} available.`;
+    const generated = artifactManifest.generatedAt ? ` · catalog ${formatValidTime(artifactManifest.generatedAt)}` : '';
+    elements.backendStatus.textContent = `Fixed-cycle artifact catalog active · ${runCount} reviewed model run${runCount === 1 ? '' : 's'} available${generated}.`;
   } else {
     elements.backendStatus.classList.add('is-live');
     elements.backendStatus.textContent = 'Live grid preview active · this build has no published fixed-cycle GRIB2 artifacts, so the map uses provider-managed latest fields and a regular browser grid.';
@@ -354,6 +366,7 @@ renderSpatialModelOptions();
 // before the visitor chooses another model.
 elements.spatialModel.value = 'gfs';
 renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
+renderSpatialProductOptions(elements.spatialModel.value, elements.spatialRun.value, artifactManifest);
 renderMetadata(selectedModelIds());
 elements.chartTitle.textContent = `${currentVariable().label} forecast`;
 elements.chartUnits.textContent = currentVariable().unit;
@@ -406,11 +419,30 @@ elements.spatialRegion.value = 'current-location';
 viewer?.setLocation(activeLocation);
 elements.spatialModel.addEventListener('change', () => {
   renderSpatialRunOptions(elements.spatialModel.value, artifactManifest);
+  const productId = renderSpatialProductOptions(elements.spatialModel.value, elements.spatialRun.value, artifactManifest);
   const runId = viewer?.setModel(elements.spatialModel.value);
   if (runId) elements.spatialRun.value = runId;
+  const nextProductId = runId
+    ? (renderSpatialProductOptions(elements.spatialModel.value, runId, artifactManifest) || productId)
+    : productId;
+  if (nextProductId) {
+    elements.spatialProduct.value = nextProductId;
+    viewer?.setProduct(nextProductId);
+  }
 });
-elements.spatialRun.addEventListener('change', () => viewer?.setRun(elements.spatialRun.value));
-elements.spatialProduct.addEventListener('change', () => viewer?.setProduct(elements.spatialProduct.value));
+elements.spatialRun.addEventListener('change', () => {
+  const runId = elements.spatialRun.value;
+  const productId = renderSpatialProductOptions(elements.spatialModel.value, runId, artifactManifest);
+  viewer?.setRun(runId);
+  if (productId) {
+    elements.spatialProduct.value = productId;
+    viewer?.setProduct(productId);
+  }
+});
+elements.spatialProduct.addEventListener('change', () => {
+  viewer?.setProduct(elements.spatialProduct.value);
+  setSpatialHour(0, { stop: true });
+});
 elements.spatialHour.addEventListener('input', () => {
   stopSpatialAnimation();
   updateTimelineValue(elements.spatialHour.value);

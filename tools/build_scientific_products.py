@@ -109,6 +109,8 @@ PRODUCTS = {
 }
 
 FRAME_DATA_SCHEMA = 1
+PIPELINE_ID = "snezweather-local-grib2"
+PIPELINE_VERSION = "1.1"
 WIND_VECTOR_STRIDE_LIMIT = 22
 
 # Keep raster colors comparable across forecast hours. Passing only an integer
@@ -862,6 +864,8 @@ def main():
         "boundaryAsset": "cartopy-boundaries.geojson",
         "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
         "frameDataSchema": FRAME_DATA_SCHEMA,
+        "reviewStatus": "pending-local-review",
+        "pipeline": {"id": PIPELINE_ID, "version": PIPELINE_VERSION},
         "bounds": [MODEL_BOUNDS["west"], MODEL_BOUNDS["south"], MODEL_BOUNDS["east"], MODEL_BOUNDS["north"]],
         "products": products,
     }
@@ -896,6 +900,8 @@ def main():
         "boundaryAsset": "cartopy-boundaries.geojson",
         "boundarySource": "Cartopy 50m Natural Earth geometries rendered by MapLibre in WGS84",
         "frameDataSchema": FRAME_DATA_SCHEMA,
+        "catalogStatus": "reviewed-local-snapshot",
+        "pipeline": {"id": PIPELINE_ID, "version": PIPELINE_VERSION},
         "runs": sorted([*prior_runs, run], key=lambda item: str(item.get("issueTime") or item.get("id") or ""), reverse=True),
     }
     atomic_write_json(manifest_path, manifest)

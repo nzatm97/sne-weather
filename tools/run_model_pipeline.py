@@ -39,7 +39,8 @@ MODEL_BOUNDS = {
     "north": 49.384358,
 }
 DEFAULT_HOURS = "0,3,6,9,12,24,48,72"
-USER_AGENT = "SnezWeather-local-model-pipeline/1.0"
+PIPELINE_VERSION = "1.1"
+USER_AGENT = f"SnezWeather-local-model-pipeline/{PIPELINE_VERSION}"
 
 
 def parse_args() -> argparse.Namespace:
@@ -257,7 +258,13 @@ def prune_unreferenced_run_directories(root: Path) -> None:
             shutil.rmtree(path)
 
 
-def process_catalog(input_path: Path, output: Path, args: argparse.Namespace, cycle: datetime | None) -> None:
+def process_catalog(
+    input_path: Path,
+    output: Path,
+    args: argparse.Namespace,
+    cycle: datetime | None,
+    expected_hours: list[int] | None = None,
+) -> None:
     stage = stage_catalog(output)
     builder = Path(__file__).with_name("build_scientific_products.py")
     validator = Path(__file__).with_name("validate_scientific_products.py")
@@ -275,6 +282,7 @@ def process_catalog(input_path: Path, output: Path, args: argparse.Namespace, cy
         if cycle_text:
             command.extend(["--cycle", cycle_text])
         run_checked(command)
+        validate_promoted_run(stage, args.model_id, cycle, expected_hours)
         prune_unreferenced_run_directories(stage)
         run_checked([sys.executable, str(validator), "--root", str(stage)])
         publish_catalog(stage, output)
@@ -321,12 +329,54 @@ def main() -> int:
         input_dir = download_root / f"gfs-{cycle:%Y%m%d-%H}z"
         for hour, url in urls:
             download_grib(url, input_dir / raw_filename(cycle, hour))
-        process_catalog(input_dir, args.output.resolve(), args, cycle)
+        process_catalog(input_dir, args.output.resolve(), args, cycle, expected_hours=hours)
         print(f"Published validated model catalog to {args.output.resolve()}")
     finally:
         if temporary_download_dir and temporary_download_dir.exists():
             shutil.rmtree(temporary_download_dir)
     return 0
+
+
+def validate_promoted_run(root: Path, model_id: str, cycle: datetime | None, expected_hours: list[int] | None) -> None:
+    """Apply pipeline-specific checks before the generic catalog validator.
+
+    The generic validator checks every retained run. These checks focus on the
+    run just built so a partial NOAA download cannot replace a healthy catalog
+    while still allowing older reviewed runs to remain available.
+    """
+    manifest_path = root / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Staged catalog manifest could not be read: {exc}") from exc
+
+    expected_run_id = f"{model_id}-{cycle:%Y-%m-%d-%Hz}" if cycle else f"{model_id}-local-run"
+    run = next((item for item in manifest.get("runs", []) if item.get("id") == expected_run_id), None)
+    if run is None and cycle:
+        run = next(
+            (
+                item for item in manifest.get("runs", [])
+                if item.get("modelId") == model_id and item.get("issueTime") == cycle.isoformat()
+            ),
+            None,
+        )
+    if not run:
+        raise RuntimeError(f"Staged catalog did not contain the newly built run {expected_run_id!r}.")
+    products = run.get("products") or []
+    if not products:
+        raise RuntimeError(f"Staged run {expected_run_id} did not publish any products.")
+
+    if expected_hours is None:
+        return
+    expected = set(expected_hours)
+    for product in products:
+        actual = {int(frame.get("forecastHour")) for frame in product.get("frames", [])}
+        missing = sorted(expected - actual)
+        if missing:
+            raise RuntimeError(
+                f"Staged run {expected_run_id}/{product.get('id', 'unknown')} is missing requested forecast hours: "
+                + ", ".join(f"+{hour:03d}h" for hour in missing)
+            )
 
 
 if __name__ == "__main__":

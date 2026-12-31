@@ -64,6 +64,29 @@ fixed run that lacks the requested product.
 
 ## Local GRIB2 product pipeline
 
+### Repeatable run-promotion procedure
+
+The intended operating sequence is deliberately boring and repeatable:
+
+1. Select the newest complete NOAA/NCEP GFS cycle with `--latest --dry-run`, or
+   specify a reviewed cycle explicitly.
+2. Download only the requested Lower-48 GRIB2 subset into a temporary working
+   directory. Raw files never enter the website-facing catalog.
+3. Render every requested forecast hour and product into a staging catalog.
+4. Validate the manifest, PNGs, sidecars, geographic bounds, and issue-time /
+   valid-time relationship. The wrapper also refuses to promote a cycle when
+   any requested hour is missing from any product.
+5. Atomically replace the catalog directory only after all checks pass.
+
+This means a failed download or incomplete render leaves the previously
+reviewed catalog untouched. The browser reads the manifest and does not need to
+know how the files were produced. A future scheduled worker or VPS can use the
+same command and output contract without changing the Model Lab frontend.
+
+The wrapper is still manual by design. GitHub Actions, object storage, and a
+dedicated processing host remain deferred until the local pipeline has been
+used enough to measure run time, catalog size, and bandwidth.
+
 `tools/build_scientific_products.py` remains the deterministic renderer at the
 center of the local pipeline. Given one local GRIB2 file or a directory of
 forecast-hour GRIB2 files and the scientific Python stack, it crops the native
