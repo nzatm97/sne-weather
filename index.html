@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261229-forecast-1" />
+    <link rel="stylesheet" href="styles.css?v=20261231-forecast-refinement-4" />
   </head>
-  <body>
+  <body class="forecast-page">
     <div class="app-shell">
       <aside class="app-sidebar" aria-label="Primary navigation">
         <div class="sidebar-head">
@@ -74,9 +74,10 @@
             </div>
             <div class="source-picker">
               <label for="forecastSource">Forecast source</label>
-              <select id="forecastSource" aria-label="Forecast source"></select>
-              <span id="forecastSourceStatus" class="muted">Selected: NOAA / NWS</span>
-            </div>
+            <select id="forecastSource" aria-label="Forecast source"></select>
+            <span id="forecastSourceStatus" class="muted">Selected: NOAA / NWS</span>
+            <span class="source-picker__note">Current conditions and alerts remain independent of this guidance source.</span>
+          </div>
           </section>
 
           <main class="forecast-workspace">
@@ -100,12 +101,13 @@
               <section id="weatherStoryCard" class="weather-story card" aria-labelledby="weatherStoryTitle">
                 <div class="story-kicker">The weather story</div>
                 <h2 id="weatherStoryTitle">Reading the forecast…</h2>
+                <p id="weatherStorySource" class="story-source muted">Source-labeled forecast guidance will appear here.</p>
                 <p id="weatherStoryBody" class="story-body">Verified forecast facts will appear here once the forecast loads.</p>
                 <div id="weatherStoryFacts" class="story-facts"></div>
                 <div id="weatherStoryWindow" class="story-window" hidden></div>
               </section>
 
-              <section class="radar-launch-card card" aria-labelledby="radarLaunchTitle">
+              <section id="radar" class="radar-launch-card card" aria-labelledby="radarLaunchTitle">
                 <div class="radar-launch-card__copy">
                   <p class="eyebrow">Radar workspace</p>
                 <h2 id="radarLaunchTitle">Open the full radar viewer</h2>
@@ -114,7 +116,7 @@
                 <a class="btn btn-secondary" href="radar.html">Open radar viewer</a>
               </section>
 
-              <section class="daily-section" aria-labelledby="dailyTitle">
+              <section id="daily" class="daily-section" aria-labelledby="dailyTitle">
                 <div class="section-head section-head--workspace">
                   <div><p class="eyebrow">Next five days</p><h2 id="dailyTitle">Daily outlook</h2></div>
                   <span class="muted">Select a day for detail</span>
@@ -129,23 +131,23 @@
             </section>
 
             <aside class="forecast-rail">
-              <section class="card rail-card">
+              <section id="alertsCard" class="card rail-card">
                 <details class="alerts-details" open>
                   <summary><span>Weather Alerts</span><small>National Weather Service</small></summary>
                   <ul id="alertsList" class="alerts-list"></ul>
                 </details>
               </section>
-              <section class="card rail-card">
+              <section id="hourly" class="card rail-card" aria-labelledby="hourlyTitle">
                 <details class="hourly-details" open>
-                  <summary><span>Next 18 hours</span><small>Local time</small></summary>
+                  <summary><span id="hourlyTitle">Next 18 hours</span><small>Local time</small></summary>
                   <div id="hourlyGrid" class="hourly-grid"></div>
                 </details>
               </section>
-              <section class="card rail-card">
+              <section id="recentLocationsCard" class="card rail-card">
                 <h2 class="rail-title">Recent locations</h2>
                 <div id="recentSearches" class="pill-row"></div>
               </section>
-              <section class="card rail-card rail-methodology">
+              <section id="sourceNotesCard" class="card rail-card rail-methodology">
                 <p class="eyebrow">Forecast Sources</p>
                 <p>Sources are labeled throughout the app. Model spread shows disagreement, not probability.</p>
                 <a href="about.html#methodology">Read the source notes</a>
@@ -175,6 +177,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20261225-snezweather-5"></script>
-    <script type="module" src="js/main.js?v=20261229-forecast-4"></script>
+    <script type="module" src="js/main.js?v=20261231-forecast-refinement-3"></script>
   </body>
 </html>

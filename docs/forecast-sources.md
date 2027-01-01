@@ -29,6 +29,14 @@ The redesigned site keeps NOAA/NWS as the default user-facing forecast and adds 
 
 The current card labels the station and observation timestamp when the NWS path succeeds. The forecast-source selector controls the hourly/daily forecast panels; it does not silently change the current observation source.
 
+## Forecast page refinement
+
+- The mobile Forecast order places current conditions first, followed by the horizontally scrollable hourly forecast, alerts, the weather story, the five-day outlook, the radar shortcut, and secondary trend/source sections. This keeps the beginning of the hourly guidance visible without removing the longer desktop dashboard layout.
+- On mobile, hourly cards use a bounded horizontal scroller rather than expanding the page into a long vertical list. The page is constrained to the viewport at the tested 320, 375, 390, and 430 CSS-pixel widths.
+- Switching forecast guidance sources displays a loading state while the request is in flight. If the provider fails, the selector returns to the last successful source, the failure is stated explicitly, and current observations remain unchanged.
+- The Weather Story now identifies the active forecast guidance source directly below its heading. This is separate from the NOAA/NWS observation and alert source shown in the current-conditions area.
+- A local browser validation pass loaded NOAA/NWS, GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM for the default Hartford location. Each successful selection changed the labeled forecast guidance and daily values while the current observation remained NOAA/NWS.
+
 ## Units
 
 ### NOAA / NWS

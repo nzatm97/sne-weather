@@ -5,9 +5,9 @@ export async function getEcmwfForecast(location) {
   return getOpenMeteoModelForecast({
     endpoint: CONFIG.endpoints.forecast,
     model: 'ecmwf_ifs',
-    cacheNamespace: 'forecast-source-ecmwf',
+    cacheNamespace: 'forecast-source-ecmwf-v2',
     sourceId: 'ecmwf',
-    sourceLabel: 'ECMWF',
+    sourceLabel: 'ECMWF IFS',
     location
   });
 }

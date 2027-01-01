@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { nwsAlertsByPoint, nwsCurrentObservationByPoint } from './api.js?v=20261229-forecast-2';
 import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
-import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261229-science-1';
+import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261231-forecast-refinement-3';
 import { buildForecastStory } from './forecast/storyEngine.js';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 
@@ -26,6 +26,7 @@ const elements = {
   summaryNow: document.getElementById('summaryNow'),
   currentUpdated: document.getElementById('currentUpdated'),
   weatherStoryTitle: document.getElementById('weatherStoryTitle'),
+  weatherStorySource: document.getElementById('weatherStorySource'),
   weatherStoryBody: document.getElementById('weatherStoryBody'),
   weatherStoryFacts: document.getElementById('weatherStoryFacts'),
   weatherStoryWindow: document.getElementById('weatherStoryWindow'),
@@ -66,6 +67,7 @@ let selectedForecastSource = localStorage.getItem(FORECAST_SOURCE_STORAGE_KEY) |
 let visibleDailyForecast = [];
 let dayDetailChart = null;
 let locationRequestId = 0;
+let forecastPanelState = { status: 'idle', sourceLabel: '', message: '' };
 
 let etDateWatcher = null;
 let etMidnightTimeout = null;
@@ -244,6 +246,7 @@ function renderForecastStory() {
   });
 
   if (elements.weatherStoryTitle) elements.weatherStoryTitle.textContent = story.title;
+  if (elements.weatherStorySource) elements.weatherStorySource.textContent = `Forecast guidance: ${latestSourceForecast.sourceLabel}`;
   if (elements.weatherStoryBody) elements.weatherStoryBody.textContent = story.body;
   if (elements.weatherStoryFacts) {
     elements.weatherStoryFacts.innerHTML = '';
@@ -257,6 +260,28 @@ function renderForecastStory() {
   if (elements.weatherStoryWindow) {
     elements.weatherStoryWindow.hidden = !story.outdoorWindow;
     elements.weatherStoryWindow.textContent = story.outdoorWindow || '';
+  }
+}
+
+function renderForecastPanelMessage(message, state = 'loading') {
+  const messageClass = `forecast-state-message forecast-state-message--${state}`;
+  [elements.hourlyGrid, elements.dailyGrid].filter(Boolean).forEach((container) => {
+    container.replaceChildren();
+    const messageElement = document.createElement('p');
+    messageElement.className = messageClass;
+    messageElement.textContent = message;
+    container.append(messageElement);
+  });
+
+  if (elements.weatherStoryTitle) elements.weatherStoryTitle.textContent = state === 'error' ? 'Forecast source unavailable.' : 'Loading the forecast…';
+  if (elements.weatherStorySource) elements.weatherStorySource.textContent = forecastPanelState.sourceLabel
+    ? `Forecast guidance: ${forecastPanelState.sourceLabel}`
+    : 'Source-labeled forecast guidance';
+  if (elements.weatherStoryBody) elements.weatherStoryBody.textContent = message;
+  elements.weatherStoryFacts?.replaceChildren();
+  if (elements.weatherStoryWindow) {
+    elements.weatherStoryWindow.hidden = true;
+    elements.weatherStoryWindow.textContent = '';
   }
 }
 
@@ -342,6 +367,14 @@ function renderDailyFromSource(model) {
 }
 
 function renderForecastPanels() {
+  if (forecastPanelState.status === 'loading') {
+    renderForecastPanelMessage(`Loading ${forecastPanelState.sourceLabel || 'forecast'} guidance…`, 'loading');
+    return;
+  }
+  if (forecastPanelState.status === 'error') {
+    renderForecastPanelMessage(forecastPanelState.message || 'This forecast source is temporarily unavailable. Retry in a moment.', 'error');
+    return;
+  }
   if (!latestSourceForecast) return;
   normalizeSourceStatus(latestSourceForecast);
   renderHourlyFromSource(latestSourceForecast);
@@ -514,18 +547,37 @@ function renderRecents() {
 
 async function loadSourceForecast(place, sourceId, { showLoading = false, requestId = null } = {}) {
   const source = getForecastSource(sourceId);
+  const hadUsableForecast = Boolean(latestSourceForecast);
+  forecastPanelState = { status: 'loading', sourceLabel: source.label, message: '' };
+  renderForecastPanels();
   if (showLoading) {
     elements.forecastSourceStatus.textContent = `Loading ${source.label}...`;
   }
 
-  const model = await source.load(place);
-  if (requestId !== null && requestId !== locationRequestId) return false;
-  latestSourceForecast = model;
-  selectedForecastSource = source.id;
-  localStorage.setItem(FORECAST_SOURCE_STORAGE_KEY, source.id);
-  if (elements.forecastSource) elements.forecastSource.value = source.id;
-  renderForecastPanels();
-  return true;
+  try {
+    const model = await source.load(place);
+    if (requestId !== null && requestId !== locationRequestId) return false;
+    latestSourceForecast = model;
+    selectedForecastSource = source.id;
+    localStorage.setItem(FORECAST_SOURCE_STORAGE_KEY, source.id);
+    if (elements.forecastSource) elements.forecastSource.value = source.id;
+    forecastPanelState = { status: 'ready', sourceLabel: model.sourceLabel || source.label, message: '' };
+    renderForecastPanels();
+    return true;
+  } catch (error) {
+    forecastPanelState = hadUsableForecast
+      ? { status: 'ready', sourceLabel: latestSourceForecast.sourceLabel, message: '' }
+      : { status: 'error', sourceLabel: source.label, message: friendlySourceError(error) };
+    renderForecastPanels();
+    throw error;
+  }
+}
+
+function friendlySourceError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('429') || message.includes('rate')) return 'The provider is rate-limiting requests. Wait a moment, then retry.';
+  if (message.includes('failed to fetch') || message.includes('networkerror')) return 'The provider could not be reached. Check the connection and retry.';
+  return 'The provider returned an unavailable response. Retry in a moment.';
 }
 
 async function refreshForecastForEtBoundary() {
@@ -575,6 +627,10 @@ async function updateLocation(place) {
   renderRecents();
 
   setStatus('Loading forecast, current observation, and alerts…');
+  latestSourceForecast = null;
+  latestMeteogramForecast = null;
+  forecastPanelState = { status: 'loading', sourceLabel: getForecastSource(selectedForecastSource).label, message: '' };
+  renderForecastPanels();
   try {
     const [alertsResult, observationResult] = await Promise.allSettled([
       nwsAlertsByPoint(place.lat, place.lon),
@@ -624,12 +680,18 @@ function setupControls() {
 
   if (elements.forecastSource) {
     elements.forecastSource.addEventListener('change', async (event) => {
+      const previousSourceId = selectedForecastSource;
+      const requestedSource = getForecastSource(event.target.value);
       try {
         await loadSourceForecast(activeLocation, event.target.value, { showLoading: true });
         setStatus(`Switched forecast source to ${getForecastSource(event.target.value).label}.`);
       } catch (error) {
-        elements.forecastSourceStatus.textContent = `Failed to load source: ${error.message}`;
+        elements.forecastSource.value = previousSourceId;
+        const previousSource = getForecastSource(previousSourceId);
+        elements.forecastSourceStatus.textContent = `${requestedSource.label} unavailable. Showing ${previousSource.label}.`;
         elements.forecastSourceStatus.classList.add('error');
+        setStatus(`Could not load ${requestedSource.label}; ${previousSource.label} remains selected.`, true);
+        renderForecastPanels();
       }
     });
   }

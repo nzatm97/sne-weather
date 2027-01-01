@@ -4083,6 +4083,153 @@ body.snez-pseudo-fullscreen {
   .contact-card a { font-size: 1.1rem; }
 }
 
+/* Forecast refinement: keep guidance explicit and bring the essential mobile forecast forward. */
+.forecast-page .source-picker__note {
+  color: var(--sw-muted);
+  font-size: .74rem;
+  line-height: 1.35;
+}
+
+.forecast-page .story-source {
+  margin: .35rem 0 0;
+  font-size: .76rem;
+}
+
+.forecast-page .forecast-state-message {
+  margin: 0;
+  padding: .8rem .85rem;
+  border: 1px solid var(--sw-line);
+  border-radius: 10px;
+  color: var(--sw-muted);
+  background: rgba(16, 28, 43, .35);
+  line-height: 1.45;
+}
+
+.forecast-page .forecast-state-message--error {
+  border-color: rgba(255, 142, 135, .5);
+  color: #ffc4bf;
+  background: rgba(90, 32, 39, .22);
+}
+
+@media (max-width: 900px) {
+  .forecast-page .forecast-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .forecast-page .forecast-column,
+  .forecast-page .forecast-rail {
+    display: contents;
+  }
+
+  .forecast-page .forecast-workspace > * {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .forecast-page .forecast-column > *,
+  .forecast-page .forecast-rail > * {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .forecast-page .current-card { order: 1; }
+  .forecast-page #hourly { order: 2; }
+  .forecast-page #alertsCard { order: 3; }
+  .forecast-page #weatherStoryCard { order: 4; }
+  .forecast-page #daily { order: 5; }
+  .forecast-page #radar { order: 6; }
+  .forecast-page #observations { order: 7; }
+  .forecast-page #recentLocationsCard { order: 8; }
+  .forecast-page #sourceNotesCard { order: 9; }
+
+  .forecast-page .hourly-grid {
+    display: flex;
+    max-height: none;
+    margin-inline: -.2rem;
+    padding: 0 .2rem .3rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .forecast-page .mini-card--hourly {
+    flex: 0 0 min(78vw, 220px);
+    min-height: 96px;
+    scroll-snap-align: start;
+  }
+
+  .forecast-page .alerts-list {
+    max-height: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .forecast-page .status-row {
+    min-height: 0;
+    gap: .1rem;
+    margin-bottom: -.25rem;
+  }
+
+  .forecast-page .data-note {
+    display: none;
+  }
+
+  .forecast-page .page-heading {
+    gap: .55rem;
+    padding: .55rem 0 .6rem;
+  }
+
+  .forecast-page .page-heading h1 {
+    font-size: 1.75rem;
+  }
+
+  .forecast-page .source-picker {
+    gap: .22rem;
+  }
+
+  .forecast-page .source-picker select {
+    min-height: 38px;
+  }
+
+  .forecast-page .source-picker__note {
+    font-size: .7rem;
+  }
+
+  .forecast-page .current-card {
+    gap: .75rem;
+    padding: .9rem;
+  }
+
+  .forecast-page .current-card-main {
+    gap: .7rem;
+  }
+
+  .forecast-page .current-icon {
+    width: 64px;
+    height: 64px;
+    flex-basis: 64px;
+    border-radius: 16px;
+  }
+
+  .forecast-page .current-temperature {
+    font-size: 2.9rem;
+  }
+
+  .forecast-page .current-summary {
+    margin-top: .25rem;
+    font-size: 1.08rem;
+  }
+
+  .forecast-page .current-updated {
+    max-width: 22rem;
+    font-size: .7rem;
+  }
+}
+
 @media (max-width: 900px) {
   .radar-dedicated-toolbar {
     align-items: stretch;
