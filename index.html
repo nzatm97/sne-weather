@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-5" />
+    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-8" />
   </head>
   <body class="forecast-page">
     <div class="app-shell">
@@ -91,7 +91,7 @@
                   <div id="currentIconLarge" class="current-icon" aria-hidden="true">--</div>
                   <div>
                   <p id="currentConditionsTitle" class="eyebrow">Current weather</p>
-                    <div id="tempNow" class="current-temperature">--</div>
+                    <div id="tempNow" class="current-temperature"><span class="desktop-temp-value">--</span><span id="mobileTempNow" class="mobile-temp-value">--</span></div>
                     <div id="summaryNow" class="current-summary">--</div>
                     <p id="currentUpdated" class="muted current-updated">NOAA/NWS observation · updating…</p>
                   </div>
@@ -154,6 +154,7 @@
                 <details class="hourly-details" open>
                   <summary><span id="hourlyTitle">Hourly forecast</span><select id="forecastSourceMobile" aria-label="Hourly forecast source"></select><small>Local time</small></summary>
                   <div id="hourlyGrid" class="hourly-grid"></div>
+                  <div id="mobileHourlyTrend" class="mobile-hourly-trend" role="img" aria-label="Hourly temperature trend"></div>
                 </details>
               </section>
               <section id="recentLocationsCard" class="card rail-card">
@@ -189,7 +190,7 @@
     </dialog>
 
     <script src="assets/vendor/chart.umd.min.js"></script>
-    <script type="module" src="js/appShell.js?v=20270101-mobile-shell-1"></script>
-    <script type="module" src="js/main.js?v=20270101-forecast-refinement-5"></script>
+    <script type="module" src="js/appShell.js?v=20270101-mobile-shell-2"></script>
+    <script type="module" src="js/main.js?v=20270101-forecast-refinement-6"></script>
   </body>
 </html>

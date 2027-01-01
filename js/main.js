@@ -21,6 +21,8 @@ const elements = {
   myLocationBtn: document.getElementById('myLocationBtn'),
   currentIconLarge: document.getElementById('currentIconLarge'),
   tempNow: document.getElementById('tempNow'),
+  desktopTempValue: document.querySelector('.desktop-temp-value'),
+  mobileTempNow: document.getElementById('mobileTempNow'),
   feelsNow: document.getElementById('feelsNow'),
   windNow: document.getElementById('windNow'),
   summaryNow: document.getElementById('summaryNow'),
@@ -32,6 +34,7 @@ const elements = {
   weatherStoryWindow: document.getElementById('weatherStoryWindow'),
   dailyGrid: document.getElementById('dailyGrid'),
   hourlyGrid: document.getElementById('hourlyGrid'),
+  mobileHourlyTrend: document.getElementById('mobileHourlyTrend'),
   alertsList: document.getElementById('alertsList'),
   meteogramRange: document.getElementById('meteogramRange'),
   forecastSource: document.getElementById('forecastSource'),
@@ -179,7 +182,9 @@ function renderCurrent(data, observation = null, sourceLabel = 'Open-Meteo curre
   const temperature = liveObservation ? Number(liveObservation.temperatureF) : Number(current.temperature_2m);
   const apparent = Number.isFinite(Number(liveObservation?.apparentF)) ? Number(liveObservation.apparentF) : Number(current.apparent_temperature);
   const wind = Number.isFinite(Number(liveObservation?.windSpeedMph)) ? Number(liveObservation.windSpeedMph) : Number(current.wind_speed_10m);
-  elements.tempNow.textContent = Number.isFinite(temperature) ? `${Math.round(temperature)}°F` : '--';
+  const temperatureDisplay = Number.isFinite(temperature) ? `${Math.round(temperature)}°F` : '--';
+  if (elements.desktopTempValue) elements.desktopTempValue.textContent = temperatureDisplay;
+  if (elements.mobileTempNow) elements.mobileTempNow.textContent = Number.isFinite(temperature) ? `${Math.round(temperature)}°` : '--';
   elements.feelsNow.textContent = Number.isFinite(apparent) ? `${Math.round(apparent)}°F` : '--';
   elements.windNow.textContent = Number.isFinite(wind) ? `${Math.round(wind)} mph${liveObservation?.windDirection ? ` ${liveObservation.windDirection}` : ''}` : '--';
   const summary = liveObservation?.textDescription || weatherLabel(current.weather_code);
@@ -203,7 +208,8 @@ function renderCurrent(data, observation = null, sourceLabel = 'Open-Meteo curre
   if (elements.mobileCurrentWindSource) {
     const direction = liveObservation?.windDirection ? `${liveObservation.windDirection} ` : '';
     const windDisplay = Number.isFinite(wind) ? `${direction}${Math.round(wind)} mph` : '--';
-    const sourceDisplay = liveObservation ? `${liveObservation.sourceLabel} observation` : `${sourceLabel} guidance`;
+    const sourceName = (liveObservation?.sourceLabel || sourceLabel || '').replace(/\s+observation$/i, '');
+    const sourceDisplay = liveObservation ? `${sourceName} observation` : `${sourceName} guidance`;
     elements.mobileCurrentWindSource.textContent = `${windDisplay} · ${sourceDisplay}`;
   }
   if (elements.currentIconLarge) {
@@ -240,7 +246,8 @@ function renderMobileCurrentRange(model) {
   }
   const high = day.high === null || day.high === undefined ? '--' : `${Math.round(day.high)}°`;
   const low = day.low === null || day.low === undefined ? '--' : `${Math.round(day.low)}°`;
-  elements.mobileCurrentRange.textContent = `Feels like ${elements.feelsNow.textContent} · H ${high} / L ${low}`;
+  const apparentValue = elements.feelsNow.textContent.replace(/[^0-9-]/g, '');
+  elements.mobileCurrentRange.textContent = `Feels like ${apparentValue || '--'}° · H ${high} / L ${low}`;
 }
 
 function etFilterDaily(daily) {
@@ -319,6 +326,7 @@ function renderForecastPanelMessage(message, state = 'loading') {
 
 function renderHourlyFromSource(model) {
   elements.hourlyGrid.innerHTML = '';
+  if (elements.mobileHourlyTrend) elements.mobileHourlyTrend.innerHTML = '';
   if (model.comingSoon) {
     elements.hourlyGrid.innerHTML = `<p class="muted">${model.message}</p>`;
     return;
@@ -330,28 +338,46 @@ function renderHourlyFromSource(model) {
     return;
   }
 
-  visibleHourly.forEach((hour) => {
+  visibleHourly.forEach((hour, index) => {
     const rainChance = hour.precipChance === null || hour.precipChance === undefined ? '--' : `${Math.round(hour.precipChance)}%`;
     const windPart = hour.windSpeedMph ? `${Math.round(hour.windSpeedMph)} mph ${hour.windDirection || ''}`.trim() : null;
+    const hourLabel = index === 0 ? 'Now' : `${formatEtHourLabel(hour.timestamp)} ET`;
 
     const card = document.createElement('article');
     card.className = 'mini-card mini-card--hourly';
     card.innerHTML = `
       <div class="weather-icon">${weatherIconMarkup({ label: hour.shortText, weatherCode: hour.weatherCode, isDay: hour.isDay, timestamp: hour.timestamp, iconUrl: hour.iconUrl })}</div>
       <div>
-        <div class="mini-card__title">${formatEtHourLabel(hour.timestamp)} ET</div>
-        <div class="mini-card__value">${hour.temp === null || hour.temp === undefined ? '--' : `${Math.round(hour.temp)}°F`}</div>
-        <div class="mini-card__meta">${hour.shortText} · Rain ${rainChance}${windPart ? ` · Wind ${windPart}` : ''}</div>
+        <div class="mini-card__title">${hourLabel}</div>
+        <div class="mini-card__value"><span class="hourly-temp-desktop">${hour.temp === null || hour.temp === undefined ? '--' : `${Math.round(hour.temp)}°F`}</span><span class="hourly-temp-mobile">${hour.temp === null || hour.temp === undefined ? '--' : `${Math.round(hour.temp)}°`}</span></div>
+        <div class="mini-card__meta"><span class="hourly-meta-desktop">${hour.shortText} · Rain ${rainChance}${windPart ? ` · Wind ${windPart}` : ''}</span><span class="hourly-meta-mobile">${rainChance}</span></div>
       </div>
     `;
     elements.hourlyGrid.append(card);
   });
+
+  renderMobileHourlyTrend(visibleHourly.slice(0, 5));
 
   const nowKey = getEtHourKey();
   const firstKey = visibleHourly[0] ? getEtHourKey(visibleHourly[0].timestamp) : null;
   if (firstKey && firstKey < nowKey) {
     console.warn('[forecast-check] Hourly forecast alignment issue', { nowKey, firstKey });
   }
+}
+
+function renderMobileHourlyTrend(hours) {
+  if (!elements.mobileHourlyTrend) return;
+  const values = hours.map((hour) => Number(hour.temp)).filter(Number.isFinite);
+  if (values.length < 2) return;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, 1);
+  const points = values.map((value, index) => {
+    const x = 3 + (index * 94 / Math.max(values.length - 1, 1));
+    const y = 18 - ((value - min) / span * 13);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  elements.mobileHourlyTrend.innerHTML = `<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" /></svg>`;
 }
 
 function renderDailyFromSource(model) {
@@ -369,11 +395,20 @@ function renderDailyFromSource(model) {
     return;
   }
 
-  visibleDaily.forEach((day) => {
-    const dayName = day.timestamp ? formatEtWeekday(day.timestamp) : formatWeekdayFromDateKey(day.dateKey);
+  const dailyValues = visibleDaily.flatMap((day) => [Number(day.high), Number(day.low)]).filter(Number.isFinite);
+  const dailyMin = dailyValues.length ? Math.min(...dailyValues) : 0;
+  const dailyMax = dailyValues.length ? Math.max(...dailyValues) : 1;
+  const dailySpan = Math.max(dailyMax - dailyMin, 1);
+
+  visibleDaily.forEach((day, index) => {
+    const dayName = index === 0 ? 'Today' : day.timestamp ? formatEtWeekday(day.timestamp) : formatWeekdayFromDateKey(day.dateKey);
     const highDisplay = day.high === null || day.high === undefined ? '--' : `${Math.round(day.high)}°`;
     const lowDisplay = day.low === null || day.low === undefined ? '--' : `${Math.round(day.low)}°`;
     const rainDisplay = day.precipChance === null || day.precipChance === undefined ? null : `${Math.round(day.precipChance)}% rain`;
+    const rangeStart = Number.isFinite(Number(day.low)) ? ((Number(day.low) - dailyMin) / dailySpan * 100).toFixed(1) : 0;
+    const rangeWidth = Number.isFinite(Number(day.high)) && Number.isFinite(Number(day.low))
+      ? ((Number(day.high) - Number(day.low)) / dailySpan * 100).toFixed(1)
+      : 0;
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -384,6 +419,7 @@ function renderDailyFromSource(model) {
       <span class="daily-card__top"><span class="daily-card__day">${escapeHtml(dayName)}</span><span class="daily-card__icon">${weatherIconMarkup({ label: day.shortText, weatherCode: day.weatherCode, isDay: day.isDay, timestamp: day.timestamp, iconUrl: day.iconUrl })}</span></span>
       <span class="daily-card__summary">${escapeHtml(day.shortText || 'Forecast')}</span>
       <span class="daily-card__temps"><strong>${escapeHtml(highDisplay)}</strong><span>${escapeHtml(lowDisplay)}</span></span>
+      <span class="daily-card__range" aria-hidden="true" style="--range-start: ${rangeStart}%; --range-width: ${rangeWidth}%;"><span></span></span>
       ${rainDisplay ? `<span class="daily-card__rain">${escapeHtml(rainDisplay)}</span>` : ''}
       <span class="daily-card__action">View detail</span>
     `;
@@ -518,6 +554,8 @@ function renderAlerts(alerts) {
   const formatMultiline = (value = '') => escapeHtml(value).replaceAll('\n', '<br />');
 
   latestAlerts = alerts;
+  const alertsCard = document.getElementById('alertsCard');
+  if (alertsCard) alertsCard.hidden = alerts.length === 0;
   elements.alertsList.innerHTML = '';
   if (!alerts.length) {
     elements.alertsList.innerHTML = '<li class="muted">No active NWS alerts for this forecast zone.</li>';
