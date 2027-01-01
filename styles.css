@@ -93,6 +93,20 @@
   display: none;
 }
 
+.radar-preview-map.maplibregl-map {
+  height: 138px;
+}
+
+.radar-preview-map .maplibregl-canvas-container,
+.radar-preview-map .maplibregl-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.radar-preview-map .maplibregl-control-container {
+  display: none;
+}
+
 .radar-preview-status,
 .radar-preview-cta {
   position: absolute;
@@ -5583,5 +5597,44 @@ body.snez-pseudo-fullscreen {
     grid-template-rows: 19px 19px;
     min-height: 44px;
     padding: .15rem 0;
+  }
+
+  .forecast-page .mobile-brand {
+    gap: 0;
+    font-size: 0;
+  }
+
+  .forecast-page .mobile-brand-logo {
+    display: block;
+    width: 190px;
+    height: 40px;
+    flex: 0 0 190px;
+    background-position: left center;
+    background-size: contain;
+  }
+
+  .forecast-page .mobile-brand-wordmark {
+    display: none;
+  }
+
+  .forecast-page .app-topbar.is-mobile-search-open {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .forecast-page .app-topbar.is-mobile-search-open .topbar-location {
+    display: inline-flex;
+    min-height: 38px;
+    padding: .35rem .55rem;
+    border: 1px solid rgba(151, 190, 214, .36);
+    border-radius: 9px;
+    color: #edf4f8;
+    background: #1b2b3e;
+    font-size: .68rem;
+    white-space: nowrap;
+  }
+
+  .forecast-page .radar-preview-map.maplibregl-map {
+    height: 118px;
+    min-height: 118px;
   }
 }

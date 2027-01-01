@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-9" />
+    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-10" />
   </head>
   <body class="forecast-page">
     <div class="app-shell">
@@ -129,8 +129,7 @@
                     </div>
                     <strong id="radarPreviewStation" class="radar-preview-station">Finding nearest station…</strong>
                   </div>
-                  <div class="radar-preview-map">
-                    <img id="radarPreviewImage" alt="Latest local NEXRAD station reflectivity" decoding="async" />
+                  <div id="radarPreviewMap" class="radar-preview-map" role="img" aria-label="Latest local NEXRAD station reflectivity with map geography">
                     <span id="radarPreviewStatus" class="radar-preview-status">Loading local station radar…</span>
                     <span class="radar-preview-cta">Open radar viewer</span>
                   </div>
@@ -199,6 +198,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20270101-mobile-shell-2"></script>
-    <script type="module" src="js/main.js?v=20270101-forecast-refinement-7"></script>
+    <script type="module" src="js/main.js?v=20270101-forecast-refinement-8"></script>
   </body>
 </html>
