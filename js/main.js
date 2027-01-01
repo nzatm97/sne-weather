@@ -35,7 +35,12 @@ const elements = {
   alertsList: document.getElementById('alertsList'),
   meteogramRange: document.getElementById('meteogramRange'),
   forecastSource: document.getElementById('forecastSource'),
+  forecastSourceMobile: document.getElementById('forecastSourceMobile'),
   forecastSourceStatus: document.getElementById('forecastSourceStatus'),
+  mobileCurrentPlace: document.getElementById('mobileCurrentPlace'),
+  mobileCurrentObserved: document.getElementById('mobileCurrentObserved'),
+  mobileCurrentRange: document.getElementById('mobileCurrentRange'),
+  mobileCurrentWindSource: document.getElementById('mobileCurrentWindSource'),
   dayDetailModal: document.getElementById('dayDetailModal'),
   dayDetailEyebrow: document.getElementById('dayDetailEyebrow'),
   dayDetailTitle: document.getElementById('dayDetailTitle'),
@@ -179,14 +184,27 @@ function renderCurrent(data, observation = null, sourceLabel = 'Open-Meteo curre
   elements.windNow.textContent = Number.isFinite(wind) ? `${Math.round(wind)} mph${liveObservation?.windDirection ? ` ${liveObservation.windDirection}` : ''}` : '--';
   const summary = liveObservation?.textDescription || weatherLabel(current.weather_code);
   elements.summaryNow.textContent = summary;
+  const timestamp = liveObservation?.timestamp ? new Date(liveObservation.timestamp) : current?.time ? new Date(current.time) : null;
+  const stamp = timestamp && !Number.isNaN(timestamp.valueOf())
+    ? timestamp.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+    : 'latest available cycle';
   if (elements.currentUpdated) {
-    const timestamp = liveObservation?.timestamp ? new Date(liveObservation.timestamp) : current?.time ? new Date(current.time) : null;
-    const stamp = timestamp && !Number.isNaN(timestamp.valueOf())
-      ? timestamp.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
-      : 'latest available cycle';
     elements.currentUpdated.textContent = liveObservation
       ? `${liveObservation.sourceLabel} · ${liveObservation.stationName} · ${stamp}`
       : `${sourceLabel} · ${stamp}`;
+  }
+  if (elements.mobileCurrentObserved) {
+    const observedTime = timestamp && !Number.isNaN(timestamp.valueOf())
+      ? timestamp.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+      : 'latest available cycle';
+    elements.mobileCurrentObserved.textContent = `Observed at ${observedTime}`;
+  }
+  if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = activeLocation.name;
+  if (elements.mobileCurrentWindSource) {
+    const direction = liveObservation?.windDirection ? `${liveObservation.windDirection} ` : '';
+    const windDisplay = Number.isFinite(wind) ? `${direction}${Math.round(wind)} mph` : '--';
+    const sourceDisplay = liveObservation ? `${liveObservation.sourceLabel} observation` : `${sourceLabel} guidance`;
+    elements.mobileCurrentWindSource.textContent = `${windDisplay} · ${sourceDisplay}`;
   }
   if (elements.currentIconLarge) {
     elements.currentIconLarge.innerHTML = weatherIconMarkup({
@@ -213,6 +231,18 @@ function renderCurrentFromSource(model, observation = null) {
   }, observation, model?.sourceLabel || 'Selected forecast source');
 }
 
+function renderMobileCurrentRange(model) {
+  if (!elements.mobileCurrentRange) return;
+  const day = etFilterDaily(model?.daily || [])[0];
+  if (!day) {
+    elements.mobileCurrentRange.textContent = '';
+    return;
+  }
+  const high = day.high === null || day.high === undefined ? '--' : `${Math.round(day.high)}°`;
+  const low = day.low === null || day.low === undefined ? '--' : `${Math.round(day.low)}°`;
+  elements.mobileCurrentRange.textContent = `Feels like ${elements.feelsNow.textContent} · H ${high} / L ${low}`;
+}
+
 function etFilterDaily(daily) {
   const todayKey = getEtDateKey();
   return daily.filter((day) => day.dateKey >= todayKey).slice(0, 5);
@@ -234,7 +264,9 @@ function normalizeSourceStatus(model) {
 
   elements.forecastSourceStatus.textContent = `Selected: ${model.sourceLabel}`;
   elements.forecastSourceStatus.classList.remove('error');
-  if (elements.topbarSource) elements.topbarSource.textContent = model.sourceLabel.replace('National Weather Service (NOAA/NWS)', 'NWS');
+  if (elements.topbarSource) elements.topbarSource.textContent = model.sourceLabel === 'NOAA / NWS'
+    ? 'NWS'
+    : model.sourceLabel.replace('National Weather Service (NOAA/NWS)', 'NWS');
 }
 
 function renderForecastStory() {
@@ -561,6 +593,7 @@ async function loadSourceForecast(place, sourceId, { showLoading = false, reques
     selectedForecastSource = source.id;
     localStorage.setItem(FORECAST_SOURCE_STORAGE_KEY, source.id);
     if (elements.forecastSource) elements.forecastSource.value = source.id;
+    if (elements.forecastSourceMobile) elements.forecastSourceMobile.value = source.id;
     forecastPanelState = { status: 'ready', sourceLabel: model.sourceLabel || source.label, message: '' };
     renderForecastPanels();
     return true;
@@ -623,6 +656,7 @@ async function updateLocation(place) {
   activeLocation = normalizeStoredPlace(place);
   localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(place));
   elements.currentPlace.textContent = place.name;
+  if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = place.name;
   saveRecentSearch(place);
   renderRecents();
 
@@ -648,6 +682,7 @@ async function updateLocation(place) {
 
     latestMeteogramForecast = latestSourceForecast;
     renderCurrentFromSource(latestSourceForecast, observation);
+    renderMobileCurrentRange(latestSourceForecast);
     renderMeteogram('meteogram', latestMeteogramForecast.hourly, Number(elements.meteogramRange.value));
 
     lastEtDateKey = getEtDateKey();
@@ -661,10 +696,25 @@ async function updateLocation(place) {
 function setupForecastSourceOptions() {
   if (!elements.forecastSource) return;
   const options = getForecastSourceOptions();
-  elements.forecastSource.innerHTML = options.map((option) => `<option value="${option.id}">${option.label}</option>`).join('');
+  const optionsMarkup = options.map((option) => `<option value="${option.id}">${option.label}</option>`).join('');
+  const mobileOptionsMarkup = options.map((option) => {
+    const shortLabel = {
+      noaa: 'NWS',
+      gfs: 'GFS',
+      rrfs: 'RRFS',
+      ecmwf: 'IFS',
+      aifs: 'AIFS',
+      aigfs: 'AIGFS',
+      nbm: 'NBM'
+    }[option.id] || option.label;
+    return `<option value="${option.id}">${shortLabel}</option>`;
+  }).join('');
+  elements.forecastSource.innerHTML = optionsMarkup;
+  if (elements.forecastSourceMobile) elements.forecastSourceMobile.innerHTML = mobileOptionsMarkup;
 
   if (!options.some((option) => option.id === selectedForecastSource)) selectedForecastSource = 'noaa';
   elements.forecastSource.value = selectedForecastSource;
+  if (elements.forecastSourceMobile) elements.forecastSourceMobile.value = selectedForecastSource;
 }
 
 function setupControls() {
@@ -678,15 +728,16 @@ function setupControls() {
     if (event.target === elements.dayDetailModal) closeDayDetail();
   });
 
-  if (elements.forecastSource) {
-    elements.forecastSource.addEventListener('change', async (event) => {
+  const sourceSelectors = [elements.forecastSource, elements.forecastSourceMobile].filter(Boolean);
+  sourceSelectors.forEach((selector) => {
+    selector.addEventListener('change', async (event) => {
       const previousSourceId = selectedForecastSource;
       const requestedSource = getForecastSource(event.target.value);
       try {
         await loadSourceForecast(activeLocation, event.target.value, { showLoading: true });
         setStatus(`Switched forecast source to ${getForecastSource(event.target.value).label}.`);
       } catch (error) {
-        elements.forecastSource.value = previousSourceId;
+        sourceSelectors.forEach((sourceSelector) => { sourceSelector.value = previousSourceId; });
         const previousSource = getForecastSource(previousSourceId);
         elements.forecastSourceStatus.textContent = `${requestedSource.label} unavailable. Showing ${previousSource.label}.`;
         elements.forecastSourceStatus.classList.add('error');
@@ -694,7 +745,7 @@ function setupControls() {
         renderForecastPanels();
       }
     });
-  }
+  });
 
   elements.myLocationBtn.addEventListener('click', () => {
     if (!navigator.geolocation) {

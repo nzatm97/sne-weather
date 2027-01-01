@@ -25,6 +25,8 @@ const shell = document.querySelector('.app-shell');
 const toggle = document.getElementById('sidebarToggle');
 const mobileMenuToggle = document.querySelector('.mobile-menu-toggle');
 const mobileMenu = document.getElementById('mobileMoreMenu');
+const mobileSearchToggle = document.getElementById('mobileSearchToggle');
+const mobileSearchBar = document.querySelector('.app-topbar');
 
 if (shell && toggle) {
   setCollapsed(shell, toggle, readCollapsedState());
@@ -46,5 +48,18 @@ if (mobileMenuToggle && mobileMenu) {
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setMobileMenu(false);
+  });
+}
+
+if (mobileSearchToggle && mobileSearchBar) {
+  const setMobileSearch = (open) => {
+    mobileSearchBar.classList.toggle('is-mobile-search-open', open);
+    mobileSearchToggle.setAttribute('aria-expanded', String(open));
+    if (open) document.getElementById('locationSearch')?.focus();
+  };
+
+  mobileSearchToggle.addEventListener('click', () => setMobileSearch(!mobileSearchBar.classList.contains('is-mobile-search-open')));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMobileSearch(false);
   });
 }

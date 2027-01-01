@@ -44,8 +44,8 @@
       </aside>
 
       <header class="mobile-header">
-        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span>SnezWeather</span></a>
-        <div class="mobile-header-actions"><span class="mobile-header-page">Forecast</span><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobileMoreMenu">More <span aria-hidden="true">⌄</span></button></div>
+        <a class="mobile-brand" href="index.html" aria-label="SnezWeather forecast home"><span class="mobile-brand-logo" aria-hidden="true"></span><span class="mobile-brand-wordmark"><strong>SNEZ</strong><span>weather</span></span></a>
+        <div class="mobile-header-actions"><span class="mobile-header-page">Forecast</span><button id="mobileSearchToggle" class="mobile-search-toggle" type="button" aria-expanded="false" aria-controls="mobileSearchBar" aria-label="Search for a location">⌕</button><button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="mobileMoreMenu"><span class="mobile-menu-toggle__label">More</span><span class="mobile-menu-toggle__icon" aria-hidden="true">⌄</span></button></div>
       </header>
       <nav id="mobileMoreMenu" class="mobile-more-menu" aria-label="Additional pages" hidden><a href="about.html">About</a><a href="sources.html">Sources</a><a href="contact.html">Contact</a><a href="social.html">Social</a></nav>
 
@@ -83,6 +83,10 @@
           <main class="forecast-workspace">
             <section class="forecast-column">
               <section class="current-card card" aria-labelledby="currentConditionsTitle">
+                <div class="mobile-current-context">
+                  <strong id="mobileCurrentPlace">Hartford, CT</strong>
+                  <span id="mobileCurrentObserved">Observed at --</span>
+                </div>
                 <div class="current-card-main">
                   <div id="currentIconLarge" class="current-icon" aria-hidden="true">--</div>
                   <div>
@@ -92,6 +96,8 @@
                     <p id="currentUpdated" class="muted current-updated">NOAA/NWS observation · updating…</p>
                   </div>
                 </div>
+                <p id="mobileCurrentRange" class="mobile-current-range"></p>
+                <p id="mobileCurrentWindSource" class="mobile-current-wind-source"></p>
                 <div class="current-metrics">
                   <div><span>Feels like</span><strong id="feelsNow">--</strong></div>
                   <div><span>Wind</span><strong id="windNow">--</strong></div>
@@ -99,7 +105,7 @@
               </section>
 
               <section id="weatherStoryCard" class="weather-story card" aria-labelledby="weatherStoryTitle">
-                <div class="story-kicker">The weather story</div>
+                <div class="story-kicker"><span class="story-kicker-desktop">The weather story</span><span class="story-kicker-mobile">Tonight’s weather</span></div>
                 <h2 id="weatherStoryTitle">Reading the forecast…</h2>
                 <p id="weatherStorySource" class="story-source muted">Source-labeled forecast guidance will appear here.</p>
                 <p id="weatherStoryBody" class="story-body">Verified forecast facts will appear here once the forecast loads.</p>
@@ -125,7 +131,7 @@
 
               <section id="daily" class="daily-section" aria-labelledby="dailyTitle">
                 <div class="section-head section-head--workspace">
-                  <div><p class="eyebrow">Next five days</p><h2 id="dailyTitle">Daily outlook</h2></div>
+                  <div><p class="eyebrow">Next five days</p><h2 id="dailyTitle"><span class="daily-title-desktop">Daily outlook</span><span class="daily-title-mobile">5-day forecast</span></h2></div>
                   <span class="muted">Select a day for detail</span>
                 </div>
                 <div id="dailyGrid" class="daily-grid"></div>
@@ -146,7 +152,7 @@
               </section>
               <section id="hourly" class="card rail-card" aria-labelledby="hourlyTitle">
                 <details class="hourly-details" open>
-                  <summary><span id="hourlyTitle">Next 18 hours</span><small>Local time</small></summary>
+                  <summary><span id="hourlyTitle">Hourly forecast</span><select id="forecastSourceMobile" aria-label="Hourly forecast source"></select><small>Local time</small></summary>
                   <div id="hourlyGrid" class="hourly-grid"></div>
                 </details>
               </section>
@@ -183,7 +189,7 @@
     </dialog>
 
     <script src="assets/vendor/chart.umd.min.js"></script>
-    <script type="module" src="js/appShell.js?v=20261225-snezweather-5"></script>
-    <script type="module" src="js/main.js?v=20270101-forecast-refinement-4"></script>
+    <script type="module" src="js/appShell.js?v=20270101-mobile-shell-1"></script>
+    <script type="module" src="js/main.js?v=20270101-forecast-refinement-5"></script>
   </body>
 </html>

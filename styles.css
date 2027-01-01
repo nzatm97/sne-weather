@@ -4574,3 +4574,379 @@ body.snez-pseudo-fullscreen {
     grid-column: 2;
   }
 }
+
+/* Mobile Forecast shell: match the approved SNEZweather app concept. */
+.mobile-brand-wordmark,
+.mobile-search-toggle,
+.mobile-current-context,
+.mobile-current-range,
+.mobile-current-wind-source,
+.story-kicker-mobile,
+.daily-title-mobile,
+.forecast-page #forecastSourceMobile {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .forecast-page .mobile-header {
+    min-height: 72px;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid rgba(151, 190, 214, .14);
+    background: #101c2b;
+  }
+
+  .forecast-page .mobile-brand {
+    gap: 0;
+    font-size: 0;
+  }
+
+  .forecast-page .mobile-brand-logo {
+    display: none;
+  }
+
+  .forecast-page .mobile-brand-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .12rem;
+    color: var(--sw-text);
+    font-family: var(--font-heading);
+    font-size: 1.28rem;
+    font-weight: 800;
+    letter-spacing: -.04em;
+  }
+
+  .forecast-page .mobile-brand-wordmark strong {
+    font-weight: 800;
+  }
+
+  .forecast-page .mobile-brand-wordmark span {
+    color: var(--sw-sky);
+    font-weight: 700;
+  }
+
+  .forecast-page .mobile-header-page {
+    display: none;
+  }
+
+  .forecast-page .mobile-header-actions {
+    gap: .25rem;
+  }
+
+  .forecast-page .mobile-search-toggle,
+  .forecast-page .mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: .2rem .45rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--sw-text);
+    background: transparent;
+  }
+
+  .forecast-page .mobile-search-toggle {
+    font-size: 1.85rem;
+    line-height: .8;
+  }
+
+  .forecast-page .mobile-search-toggle:hover,
+  .forecast-page .mobile-search-toggle:focus-visible,
+  .forecast-page .mobile-menu-toggle:hover,
+  .forecast-page .mobile-menu-toggle:focus-visible {
+    border-color: var(--sw-line);
+    background: #1b2b3e;
+  }
+
+  .forecast-page .mobile-menu-toggle__label {
+    display: none;
+  }
+
+  .forecast-page .mobile-menu-toggle__icon {
+    font-size: 0;
+  }
+
+  .forecast-page .mobile-menu-toggle__icon::before {
+    content: '⋮';
+    font-size: 1.45rem;
+    line-height: 1;
+  }
+
+  .forecast-page .app-topbar {
+    display: none;
+    top: 72px;
+    min-height: 62px;
+    padding: .55rem .85rem;
+  }
+
+  .forecast-page .app-topbar.is-mobile-search-open {
+    display: grid;
+  }
+
+  .forecast-page .app-content {
+    padding: .85rem .7rem calc(2rem + env(safe-area-inset-bottom));
+  }
+
+  .forecast-page .page-heading {
+    display: none;
+  }
+
+  .forecast-page .current-card {
+    gap: .55rem;
+    padding: 1rem;
+    border-radius: 18px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, .16);
+  }
+
+  .forecast-page .mobile-current-context {
+    display: grid;
+    gap: .06rem;
+  }
+
+  .forecast-page .mobile-current-context strong {
+    color: var(--sw-text);
+    font-family: var(--font-heading);
+    font-size: 1.02rem;
+    font-weight: 800;
+  }
+
+  .forecast-page .mobile-current-context span {
+    color: var(--sw-muted);
+    font-size: .72rem;
+    font-weight: 600;
+  }
+
+  .forecast-page .current-card-main {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: .55rem;
+    margin-top: .25rem;
+  }
+
+  .forecast-page .current-card-main .eyebrow,
+  .forecast-page .current-updated {
+    display: none;
+  }
+
+  .forecast-page .current-temperature {
+    font-size: clamp(3.35rem, 16vw, 4.2rem);
+    line-height: .9;
+  }
+
+  .forecast-page .current-summary {
+    margin-top: .25rem;
+    font-size: 1.03rem;
+    font-weight: 700;
+  }
+
+  .forecast-page .current-icon {
+    width: 76px;
+    height: 76px;
+    border-radius: 19px;
+    background: #294b66;
+  }
+
+  .forecast-page .mobile-current-range,
+  .forecast-page .mobile-current-wind-source {
+    display: block;
+    margin: 0;
+    color: var(--sw-muted);
+    font-size: .72rem;
+    font-weight: 600;
+  }
+
+  .forecast-page .mobile-current-wind-source {
+    margin-top: -.12rem;
+  }
+
+  .forecast-page .current-metrics {
+    display: none;
+  }
+
+  .forecast-page .story-kicker-desktop,
+  .forecast-page .daily-title-desktop {
+    display: none;
+  }
+
+  .forecast-page .story-kicker-mobile,
+  .forecast-page .daily-title-mobile {
+    display: inline;
+  }
+
+  .forecast-page .weather-story {
+    padding: .85rem .9rem;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+
+  .forecast-page .weather-story h2 {
+    margin-top: .22rem;
+    font-size: 1rem;
+  }
+
+  .forecast-page .story-source {
+    display: none;
+  }
+
+  .forecast-page .story-body {
+    margin: .4rem 0 .55rem;
+    font-size: .78rem;
+    line-height: 1.35;
+  }
+
+  .forecast-page .story-facts {
+    display: none;
+  }
+
+  .forecast-page .story-window {
+    margin-top: .55rem;
+    padding: .45rem .55rem;
+    font-size: .72rem;
+  }
+
+  .forecast-page .hourly-details > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  .forecast-page .hourly-details > summary::after {
+    display: none;
+  }
+
+  .forecast-page .hourly-details > summary > span {
+    font-size: 1.05rem;
+  }
+
+  .forecast-page .hourly-details > summary > small {
+    display: none;
+  }
+
+  .forecast-page #forecastSourceMobile {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    width: 72px;
+    min-height: 30px;
+    padding: .2rem .35rem;
+    border-color: rgba(151, 190, 214, .36);
+    border-radius: 8px;
+    color: var(--sw-text);
+    background: #142638;
+    font-size: .68rem;
+    font-weight: 800;
+  }
+
+  .forecast-page .hourly-grid {
+    max-height: 18.5rem;
+    gap: .28rem;
+    margin-top: .55rem;
+  }
+
+  .forecast-page .mini-card--hourly {
+    grid-template-columns: 34px minmax(0, 1fr);
+    min-height: 56px;
+    padding: .45rem .5rem;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(16, 28, 43, .48);
+  }
+
+  .forecast-page .mini-card--hourly .weather-icon-svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .forecast-page .mini-card--hourly .mini-card__title {
+    font-size: .76rem;
+  }
+
+  .forecast-page .mini-card--hourly .mini-card__value {
+    font-size: .92rem;
+  }
+
+  .forecast-page .mini-card--hourly .mini-card__meta {
+    font-size: .62rem;
+  }
+
+  .forecast-page .daily-section .section-head {
+    align-items: start;
+    margin-bottom: .45rem;
+  }
+
+  .forecast-page .daily-section .section-head .eyebrow,
+  .forecast-page .daily-section .section-head > span {
+    display: none;
+  }
+
+  .forecast-page .daily-section h2 {
+    font-size: 1.05rem;
+  }
+
+  .forecast-page .daily-grid {
+    max-height: none;
+    gap: .18rem;
+    padding: 0;
+  }
+
+  .forecast-page .daily-card {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: 'top summary temps' 'top summary rain';
+    gap: 0 .5rem;
+    padding: .42rem .25rem;
+    border: 0;
+    border-bottom: 1px solid rgba(151, 190, 214, .16);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .forecast-page .daily-card__top {
+    display: grid;
+    grid-template-rows: auto 28px;
+    align-items: center;
+    gap: .12rem;
+  }
+
+  .forecast-page .daily-card__top .daily-card__day {
+    font-size: .76rem;
+  }
+
+  .forecast-page .daily-card__top .daily-card__icon {
+    justify-self: start;
+  }
+
+  .forecast-page .daily-card__top .daily-card__icon .weather-icon-svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .forecast-page .daily-card__summary {
+    align-self: center;
+    min-height: 0;
+    color: var(--sw-muted);
+    font-size: .68rem;
+  }
+
+  .forecast-page .daily-card__temps {
+    align-self: center;
+    gap: .42rem;
+    font-size: .82rem;
+  }
+
+  .forecast-page .daily-card__rain {
+    font-size: .62rem;
+  }
+
+  .forecast-page .daily-card__action {
+    display: none;
+  }
+
+  .forecast-page .radar-launch-card,
+  .forecast-page .observations-card,
+  .forecast-page #alertsCard,
+  .forecast-page #recentLocationsCard,
+  .forecast-page #sourceNotesCard {
+    border-radius: 14px;
+  }
+}
