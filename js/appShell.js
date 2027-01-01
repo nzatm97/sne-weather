@@ -59,6 +59,7 @@ if (mobileSearchToggle && mobileSearchBar) {
   };
 
   mobileSearchToggle.addEventListener('click', () => setMobileSearch(!mobileSearchBar.classList.contains('is-mobile-search-open')));
+  window.addEventListener('snezweather:close-mobile-search', () => setMobileSearch(false));
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setMobileSearch(false);
   });

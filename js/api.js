@@ -107,6 +107,52 @@ export async function geocodePlaces(query) {
   return places;
 }
 
+export async function reverseGeocodePlace(lat, lon) {
+  const latitude = Number(lat);
+  const longitude = Number(lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+
+  const key = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+  const cached = getCached('reverse-geocode-v1', key, CONFIG.cacheTtlMs.geocode);
+  if (cached) return cached;
+
+  const params = new URLSearchParams({
+    lat: String(latitude),
+    lon: String(longitude),
+    format: 'jsonv2',
+    addressdetails: '1',
+    zoom: '10'
+  });
+
+  const data = await fetchJson(`${CONFIG.endpoints.reverseGeocode}?${params.toString()}`, {
+    headers: { 'Accept-Language': 'en', 'User-Agent': 'sne-weather-dashboard' }
+  });
+  const address = data.address || {};
+  const rawStateCode = address.state_code || address['ISO3166-2-lvl4'] || address['ISO3166-2-lvl3'] || '';
+  const stateCodeMatch = String(rawStateCode).match(/(?:US[-_])?([A-Z]{2})$/i);
+  const stateCode = stateCodeMatch?.[1]?.toUpperCase() || stateAbbreviation(address.state);
+  const locality = address.city
+    || address.town
+    || address.village
+    || address.municipality
+    || address.borough
+    || address.hamlet
+    || address.locality
+    || address.city_district
+    || address.county?.replace(/\s+County$/i, '');
+  const cleanLocality = String(locality || '').replace(/\s+County$/i, '').trim();
+  if (!cleanLocality) return null;
+
+  const place = {
+    name: stateCode ? `${cleanLocality}, ${stateCode}` : cleanLocality,
+    stateCode,
+    lat: latitude,
+    lon: longitude
+  };
+  setCached('reverse-geocode-v1', key, place);
+  return place;
+}
+
 function stateAbbreviation(state = '') {
   const abbreviations = {
     alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO',

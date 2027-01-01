@@ -1606,6 +1606,10 @@ body {
 }
 
 .topbar-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -4681,7 +4685,7 @@ body.snez-pseudo-fullscreen {
 
 @media (max-width: 560px) {
   .forecast-page .mobile-header {
-    min-height: 56px;
+    min-height: 80px;
     padding: .5rem 1rem;
     border-bottom: 1px solid rgba(151, 190, 214, .14);
     background: #101c2b;
@@ -5606,9 +5610,9 @@ body.snez-pseudo-fullscreen {
 
   .forecast-page .mobile-brand-logo {
     display: block;
-    width: 190px;
-    height: 40px;
-    flex: 0 0 190px;
+    width: min(256px, calc(100vw - 106px));
+    height: 64px;
+    flex: 0 1 auto;
     background-position: left center;
     background-size: contain;
   }
@@ -5623,6 +5627,9 @@ body.snez-pseudo-fullscreen {
 
   .forecast-page .app-topbar.is-mobile-search-open .topbar-location {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     min-height: 38px;
     padding: .35rem .55rem;
     border: 1px solid rgba(151, 190, 214, .36);

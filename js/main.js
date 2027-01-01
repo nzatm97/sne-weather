@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { nwsAlertsByPoint, nwsCurrentObservationByPoint } from './api.js?v=20261229-forecast-2';
+import { nwsAlertsByPoint, nwsCurrentObservationByPoint, reverseGeocodePlace } from './api.js?v=20270101-location-actions-1';
 import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261231-forecast-refinement-3';
@@ -761,11 +761,12 @@ function startEtBoundaryWatch() {
 
 async function updateLocation(place) {
   const requestId = ++locationRequestId;
-  activeLocation = normalizeStoredPlace(place);
-  localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(place));
-  elements.currentPlace.textContent = place.name;
-  if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = place.name;
-  saveRecentSearch(place);
+  const normalizedPlace = normalizeStoredPlace(place);
+  activeLocation = normalizedPlace;
+  localStorage.setItem(ACTIVE_LOCATION_STORAGE_KEY, JSON.stringify(normalizedPlace));
+  elements.currentPlace.textContent = normalizedPlace.name;
+  if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = normalizedPlace.name;
+  saveRecentSearch(normalizedPlace);
   renderRecents();
   renderRadarPreview();
 
@@ -776,8 +777,8 @@ async function updateLocation(place) {
   renderForecastPanels();
   try {
     const [alertsResult, observationResult] = await Promise.allSettled([
-      nwsAlertsByPoint(place.lat, place.lon),
-      nwsCurrentObservationByPoint(place.lat, place.lon)
+      nwsAlertsByPoint(normalizedPlace.lat, normalizedPlace.lon),
+      nwsCurrentObservationByPoint(normalizedPlace.lat, normalizedPlace.lon)
     ]);
     const alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : [];
     const observation = observationResult.status === 'fulfilled' ? observationResult.value : null;
@@ -786,7 +787,7 @@ async function updateLocation(place) {
 
     renderAlerts(alerts);
 
-    await loadSourceForecast(place, selectedForecastSource, { showLoading: true, requestId });
+    await loadSourceForecast(normalizedPlace, selectedForecastSource, { showLoading: true, requestId });
     if (requestId !== locationRequestId) return;
 
     latestMeteogramForecast = latestSourceForecast;
@@ -796,10 +797,17 @@ async function updateLocation(place) {
 
     lastEtDateKey = getEtDateKey();
     lastEtHourKey = getEtHourKey();
-    setStatus(`Updated ${place.name} · ${latestSourceForecast.sourceLabel}`);
+    setStatus(`Updated ${normalizedPlace.name} · ${latestSourceForecast.sourceLabel}`);
   } catch (error) {
     setStatus(`Unable to load all weather data: ${friendlySourceError(error)}`, true);
   }
+}
+
+function closeMobileSearchPanel() {
+  window.dispatchEvent(new Event('snezweather:close-mobile-search'));
+  elements.searchResults?.replaceChildren();
+  if (elements.searchInput) elements.searchInput.value = '';
+  elements.searchInput?.blur();
 }
 
 function setupForecastSourceOptions() {
@@ -877,13 +885,25 @@ function setupControls() {
   });
 
   elements.myLocationBtn.addEventListener('click', () => {
+    closeMobileSearchPanel();
     if (!navigator.geolocation) {
       setStatus('Geolocation is not supported in this browser.', true);
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
-      (position) => updateLocation({ name: 'My Location', lat: position.coords.latitude, lon: position.coords.longitude }),
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        setStatus('Finding your town or municipality…');
+        let place = null;
+        try {
+          place = await reverseGeocodePlace(lat, lon);
+        } catch (error) {
+          console.warn('[location] Reverse geocoding failed', error);
+        }
+        await updateLocation(place || { name: 'My Location', lat, lon });
+      },
       (error) => setStatus(`Unable to access your location: ${error.message}`, true),
       { timeout: 10000 }
     );
@@ -897,7 +917,10 @@ async function init() {
   setupSearch({
     input: elements.searchInput,
     resultsList: elements.searchResults,
-    onSelect: updateLocation,
+    onSelect: (place) => {
+      closeMobileSearchPanel();
+      return updateLocation(place);
+    },
     onError: (error) => setStatus(`Search error: ${error.message}`, true)
   });
 
