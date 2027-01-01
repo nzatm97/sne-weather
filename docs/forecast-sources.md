@@ -31,8 +31,8 @@ The current card labels the station and observation timestamp when the NWS path 
 
 ## Forecast page refinement
 
-- The mobile Forecast order places current conditions first, followed by the horizontally scrollable hourly forecast, alerts, the weather story, the five-day outlook, the radar shortcut, and secondary trend/source sections. This keeps the beginning of the hourly guidance visible without removing the longer desktop dashboard layout.
-- On mobile, hourly cards use a bounded horizontal scroller rather than expanding the page into a long vertical list. The page is constrained to the viewport at the tested 320, 375, 390, and 430 CSS-pixel widths.
+- The mobile Forecast order follows the approved app-like concept: current conditions, the weather story, compact section tabs, a contained hourly forecast, five-day outlook, alerts, radar shortcut, and secondary trend/source sections. The page keeps the beginning of the essential forecast visible without reproducing the full desktop dashboard density.
+- On mobile, hourly cards use a bounded vertical scroller inside the forecast panel rather than wide horizontal cards. The five-day outlook also uses compact vertical rows, avoiding horizontal page movement and reducing touch effort on narrow screens.
 - Switching forecast guidance sources displays a loading state while the request is in flight. If the provider fails, the selector returns to the last successful source, the failure is stated explicitly, and current observations remain unchanged.
 - The Weather Story now identifies the active forecast guidance source directly below its heading. This is separate from the NOAA/NWS observation and alert source shown in the current-conditions area.
 - A local browser validation pass loaded NOAA/NWS, GFS, RRFS, ECMWF IFS, ECMWF AIFS, NOAA AIGFS, and NBM for the default Hartford location. Each successful selection changed the labeled forecast guidance and daily values while the current observation remained NOAA/NWS.

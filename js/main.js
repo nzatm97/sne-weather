@@ -654,7 +654,7 @@ async function updateLocation(place) {
     lastEtHourKey = getEtHourKey();
     setStatus(`Updated ${place.name} · ${latestSourceForecast.sourceLabel}`);
   } catch (error) {
-    setStatus(`Unable to load all weather data: ${error.message}`, true);
+    setStatus(`Unable to load all weather data: ${friendlySourceError(error)}`, true);
   }
 }
 
