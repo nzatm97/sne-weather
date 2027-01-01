@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-8" />
+    <link rel="stylesheet" href="styles.css?v=20270101-forecast-refinement-9" />
   </head>
   <body class="forecast-page">
     <div class="app-shell">
@@ -80,7 +80,7 @@
           </div>
           </section>
 
-          <main class="forecast-workspace">
+          <main id="forecastWorkspace" class="forecast-workspace">
             <section class="forecast-column">
               <section class="current-card card" aria-labelledby="currentConditionsTitle">
                 <div class="mobile-current-context">
@@ -114,19 +114,27 @@
               </section>
 
               <nav id="forecastSectionTabs" class="forecast-section-tabs" aria-label="Forecast sections">
-                <a href="#hourly">Hourly</a>
-                <a href="#daily">Daily</a>
-                <a href="#radar">Radar</a>
-                <a href="#observations">Details</a>
+                <a class="is-active" data-forecast-tab="hourly" href="#hourly">Hourly</a>
+                <a data-forecast-tab="daily" href="#daily">Daily</a>
+                <a data-forecast-tab="radar" href="radar.html?product=station-reflectivity">Radar</a>
+                <a data-forecast-tab="details" href="#observations">Details</a>
               </nav>
 
               <section id="radar" class="radar-launch-card card" aria-labelledby="radarLaunchTitle">
-                <div class="radar-launch-card__copy">
-                  <p class="eyebrow">Radar workspace</p>
-                <h2 id="radarLaunchTitle">Open the full radar viewer</h2>
-                <p>Radar opens at your selected forecast location, with Lower 48, Northeast, and Southern New England quick-zoom presets in the dedicated MapLibre workspace.</p>
-                </div>
-                <a class="btn btn-secondary" href="radar.html">Open radar viewer</a>
+                <a id="radarPreviewLink" class="radar-preview-link" href="radar.html?product=station-reflectivity" aria-label="Open local NEXRAD station radar">
+                  <div class="radar-preview-head">
+                    <div class="radar-launch-card__copy">
+                      <p class="eyebrow">Local radar</p>
+                      <h2 id="radarLaunchTitle">NEXRAD station reflectivity</h2>
+                    </div>
+                    <strong id="radarPreviewStation" class="radar-preview-station">Finding nearest station…</strong>
+                  </div>
+                  <div class="radar-preview-map">
+                    <img id="radarPreviewImage" alt="Latest local NEXRAD station reflectivity" decoding="async" />
+                    <span id="radarPreviewStatus" class="radar-preview-status">Loading local station radar…</span>
+                    <span class="radar-preview-cta">Open radar viewer</span>
+                  </div>
+                </a>
               </section>
 
               <section id="daily" class="daily-section" aria-labelledby="dailyTitle">
@@ -191,6 +199,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20270101-mobile-shell-2"></script>
-    <script type="module" src="js/main.js?v=20270101-forecast-refinement-6"></script>
+    <script type="module" src="js/main.js?v=20270101-forecast-refinement-7"></script>
   </body>
 </html>

@@ -4,6 +4,8 @@ import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261231-forecast-refinement-3';
 import { buildForecastStory } from './forecast/storyEngine.js';
+import { fetchRadarStationCatalog, fetchStationRadarFrames, nearestStationForLocation } from './radar/stationFrameFetcher.js?v=20261231-radar-products-1';
+import { formatRadarAge, formatRadarDateTime } from './radar/frameFetcher.js?v=20261230-radar-cadence-1';
 import { formatEtHourLabel, formatEtWeekday, formatWeekdayFromDateKey, getEtDateKey, getEtHourKey, getEtHourNumber, getMsUntilNextEtMidnight } from './time/easternTime.js';
 
 const FORECAST_SOURCE_STORAGE_KEY = 'sne-forecast-source';
@@ -44,6 +46,12 @@ const elements = {
   mobileCurrentObserved: document.getElementById('mobileCurrentObserved'),
   mobileCurrentRange: document.getElementById('mobileCurrentRange'),
   mobileCurrentWindSource: document.getElementById('mobileCurrentWindSource'),
+  forecastWorkspace: document.getElementById('forecastWorkspace'),
+  forecastSectionTabs: document.getElementById('forecastSectionTabs'),
+  radarPreviewLink: document.getElementById('radarPreviewLink'),
+  radarPreviewStation: document.getElementById('radarPreviewStation'),
+  radarPreviewImage: document.getElementById('radarPreviewImage'),
+  radarPreviewStatus: document.getElementById('radarPreviewStatus'),
   dayDetailModal: document.getElementById('dayDetailModal'),
   dayDetailEyebrow: document.getElementById('dayDetailEyebrow'),
   dayDetailTitle: document.getElementById('dayDetailTitle'),
@@ -257,7 +265,82 @@ function etFilterDaily(daily) {
 
 function etFilterHourly(hourly) {
   const nowHourKey = getEtHourKey();
-  return hourly.filter((hour) => getEtHourKey(hour.timestamp) >= nowHourKey).slice(0, 18);
+  return hourly.filter((hour) => getEtHourKey(hour.timestamp) >= nowHourKey).slice(0, 24);
+}
+
+let radarPreviewRequestId = 0;
+
+function webMercatorX(longitude) {
+  return Number(longitude) * 20037508.34 / 180;
+}
+
+function webMercatorY(latitude) {
+  const clamped = Math.max(-85.05112878, Math.min(85.05112878, Number(latitude)));
+  return Math.log(Math.tan(((90 + clamped) * Math.PI) / 360)) / (Math.PI / 180) * 20037508.34 / 180;
+}
+
+function stationPreviewUrl(station, frame) {
+  const source = frame?.source || {};
+  const [[south, west], [north, east]] = station.bounds;
+  const params = new URLSearchParams({
+    SERVICE: 'WMS',
+    VERSION: '1.3.0',
+    REQUEST: 'GetMap',
+    LAYERS: source.layer || `${station.service}_sr_bref`,
+    STYLES: source.style || 'radar_reflectivity',
+    FORMAT: 'image/png',
+    TRANSPARENT: 'TRUE',
+    CRS: 'EPSG:3857',
+    WIDTH: '768',
+    HEIGHT: '320',
+    TIME: new Date(Number(frame.time) * 1000).toISOString(),
+    BBOX: [webMercatorX(west), webMercatorY(south), webMercatorX(east), webMercatorY(north)].join(',')
+  });
+  return `${source.endpoint}?${params.toString()}`;
+}
+
+function setRadarPreviewStation(station) {
+  if (!station) return;
+  const stationName = `${station.id} · ${station.name}`;
+  if (elements.radarPreviewStation) elements.radarPreviewStation.textContent = stationName;
+  if (elements.radarPreviewLink) {
+    elements.radarPreviewLink.href = `radar.html?product=station-reflectivity&station=${encodeURIComponent(station.id)}`;
+  }
+}
+
+async function renderRadarPreview() {
+  if (!elements.radarPreviewLink || !elements.radarPreviewImage || !elements.radarPreviewStatus) return;
+  const requestId = ++radarPreviewRequestId;
+  const fallbackStation = nearestStationForLocation(activeLocation);
+  setRadarPreviewStation(fallbackStation);
+  elements.radarPreviewImage.hidden = true;
+  elements.radarPreviewImage.removeAttribute('src');
+  elements.radarPreviewStatus.textContent = 'Loading local station radar…';
+
+  try {
+    await fetchRadarStationCatalog();
+    if (requestId !== radarPreviewRequestId) return;
+    const station = nearestStationForLocation(activeLocation);
+    setRadarPreviewStation(station);
+    const frames = await fetchStationRadarFrames(station.id, 'station-reflectivity');
+    if (requestId !== radarPreviewRequestId) return;
+    const frame = frames.at(-1);
+    if (!frame) throw new Error('No station radar frames are available.');
+    const image = elements.radarPreviewImage;
+    image.alt = `Latest ${station.id} NEXRAD station reflectivity near ${activeLocation.name}`;
+    image.onload = () => {
+      if (requestId !== radarPreviewRequestId) return;
+      image.hidden = false;
+      elements.radarPreviewStatus.textContent = `${formatRadarDateTime(frame.time)} · ${formatRadarAge(frame.time)}`;
+    };
+    image.onerror = () => {
+      if (requestId === radarPreviewRequestId) elements.radarPreviewStatus.textContent = 'Preview unavailable · Open radar viewer to retry';
+    };
+    image.src = stationPreviewUrl(station, frame);
+  } catch (error) {
+    if (requestId !== radarPreviewRequestId) return;
+    elements.radarPreviewStatus.textContent = `Preview unavailable · ${friendlySourceError(error)}`;
+  }
 }
 
 function normalizeSourceStatus(model) {
@@ -697,6 +780,7 @@ async function updateLocation(place) {
   if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = place.name;
   saveRecentSearch(place);
   renderRecents();
+  renderRadarPreview();
 
   setStatus('Loading forecast, current observation, and alerts…');
   latestSourceForecast = null;
@@ -755,6 +839,26 @@ function setupForecastSourceOptions() {
   if (elements.forecastSourceMobile) elements.forecastSourceMobile.value = selectedForecastSource;
 }
 
+function setupForecastSectionTabs() {
+  if (!elements.forecastSectionTabs) return;
+  const tabs = [...elements.forecastSectionTabs.querySelectorAll('a[data-forecast-tab]')];
+  const setActiveTab = (tabId) => {
+    tabs.forEach((tab) => tab.classList.toggle('is-active', tab.dataset.forecastTab === tabId));
+  };
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', (event) => {
+      const tabId = tab.dataset.forecastTab;
+      if (tabId === 'radar') return;
+      event.preventDefault();
+      setActiveTab(tabId);
+      elements.forecastWorkspace?.classList.toggle('is-detail-active', tabId === 'details');
+      const targetId = tabId === 'details' ? 'observations' : tabId;
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
 function setupControls() {
   elements.meteogramRange.addEventListener('change', () => {
     if (!latestMeteogramForecast) return;
@@ -801,6 +905,7 @@ function setupControls() {
 
 async function init() {
   setupForecastSourceOptions();
+  setupForecastSectionTabs();
   setupControls();
   setupSearch({
     input: elements.searchInput,

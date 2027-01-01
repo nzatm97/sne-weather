@@ -28,6 +28,10 @@ const REGIONS = {
 };
 
 const ACTIVE_LOCATION_STORAGE_KEY = 'sne-active-location';
+const RADAR_URL_PARAMS = new URLSearchParams(window.location.search);
+const INITIAL_PRODUCT_ID = RADAR_URL_PARAMS.get('product');
+const INITIAL_STATION_ID = RADAR_URL_PARAMS.get('station')?.toUpperCase() || '';
+const INITIAL_REGION_ID = RADAR_URL_PARAMS.get('region');
 
 function readActiveLocation() {
   try {
@@ -144,7 +148,7 @@ function radarSourceLabel(product = activeProduct(), station = activeStation()) 
 }
 
 function renderProductOptions() {
-  const selected = elements.product.value || 'mrms-reflectivity';
+  const selected = INITIAL_PRODUCT_ID || elements.product.value || 'mrms-reflectivity';
   elements.product.replaceChildren();
   const groups = [
     { label: 'National MRMS mosaics', products: RADAR_PRODUCTS.filter((product) => product.scope === 'national') },
@@ -182,8 +186,8 @@ async function ensureStationCatalog() {
   stationCatalogLoading = true;
   try {
     const stations = await fetchRadarStationCatalog();
-    renderStationOptions(stations);
-    if (!elements.station.dataset.userSelected) {
+    renderStationOptions(stations, INITIAL_STATION_ID || elements.station.value);
+    if (!INITIAL_STATION_ID && !elements.station.dataset.userSelected) {
       const nearest = nearestStationForLocation(readActiveLocation());
       if (nearest) elements.station.value = nearest.id;
     }
@@ -544,11 +548,21 @@ document.addEventListener('keydown', (event) => {
 });
 
 refreshTimer = window.setInterval(() => loadRadar({ force: true, preserveTime: true }), 5 * 60 * 1000);
-if (currentLocationRegion()) {
+if (INITIAL_REGION_ID && REGIONS[INITIAL_REGION_ID]) {
+  activeRegion = INITIAL_REGION_ID;
+  elements.region.value = activeRegion;
+} else if (currentLocationRegion()) {
   activeRegion = 'current-location';
   elements.region.value = activeRegion;
 }
 renderProductOptions();
+if (INITIAL_PRODUCT_ID && RADAR_PRODUCTS.some((product) => product.id === INITIAL_PRODUCT_ID)) {
+  elements.product.value = INITIAL_PRODUCT_ID;
+}
+if (INITIAL_STATION_ID) {
+  elements.station.value = INITIAL_STATION_ID;
+  elements.station.dataset.userSelected = 'true';
+}
 updateProductControls();
 updateFullscreenControls();
 loadRadar({ fit: true });

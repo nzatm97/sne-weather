@@ -37,6 +37,84 @@
   --flow-panel-max: 560px;
 }
 
+/* Forecast mobile interaction pass: full timeline, working tabs, and local radar preview. */
+.radar-preview-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.radar-preview-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.radar-preview-station {
+  color: var(--sw-muted);
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.radar-preview-map {
+  position: relative;
+  min-height: 138px;
+  margin-top: .8rem;
+  overflow: hidden;
+  border: 1px solid rgba(151, 190, 214, .24);
+  border-radius: 13px;
+  background:
+    radial-gradient(circle at 66% 42%, rgba(53, 199, 100, .78) 0 3%, transparent 3.5%),
+    radial-gradient(circle at 63% 46%, rgba(255, 234, 0, .78) 0 1.6%, transparent 2%),
+    radial-gradient(circle at 68% 39%, rgba(255, 141, 0, .74) 0 1%, transparent 1.6%),
+    linear-gradient(145deg, #102b43 0%, #1d4964 52%, #102237 100%);
+}
+
+.radar-preview-map::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(125deg, transparent 0 24%, rgba(183, 230, 255, .18) 24.5% 25%, transparent 25.5% 52%, rgba(183, 230, 255, .12) 52.5% 53%, transparent 53.5%);
+}
+
+.radar-preview-map img {
+  display: block;
+  width: 100%;
+  height: 138px;
+  object-fit: cover;
+  opacity: .86;
+}
+
+.radar-preview-map img[hidden] {
+  display: none;
+}
+
+.radar-preview-status,
+.radar-preview-cta {
+  position: absolute;
+  z-index: 2;
+  padding: .32rem .5rem;
+  border-radius: 7px;
+  background: rgba(8, 21, 33, .76);
+  color: #edf4f8;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.radar-preview-status {
+  left: .55rem;
+  top: .55rem;
+}
+
+.radar-preview-cta {
+  right: .55rem;
+  bottom: .55rem;
+  color: #8ed5ff;
+}
 
 * {
   box-sizing: border-box;
@@ -5416,4 +5494,94 @@ body.snez-pseudo-fullscreen {
   .forecast-page .mobile-nav .nav-icon--radar::before { content: '◎'; }
   .forecast-page .mobile-nav .nav-icon--models::before { content: '▥'; }
   .forecast-page .mobile-nav .nav-icon--water::before { content: '◇'; }
+}
+
+/* Final mobile interaction overrides. */
+@media (max-width: 560px) {
+  .forecast-page .forecast-section-tabs a:first-child {
+    color: #9bb4c5;
+    background: transparent;
+  }
+
+  .forecast-page .forecast-section-tabs a.is-active {
+    color: #edf4f8;
+    background: #4b7da2;
+  }
+
+  .forecast-page .forecast-section-tabs a:not(.is-active):hover,
+  .forecast-page .forecast-section-tabs a:not(.is-active):focus-visible {
+    color: #9bb4c5;
+    background: transparent;
+  }
+
+  .forecast-page .hourly-grid {
+    display: flex;
+    gap: .12rem;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: .3rem;
+    scroll-snap-type: x proximity;
+    scrollbar-color: #5287a7 transparent;
+    scrollbar-width: thin;
+  }
+
+  .forecast-page .mini-card--hourly,
+  .forecast-page .mini-card--hourly:nth-child(n + 6) {
+    display: grid;
+    flex: 0 0 62px;
+    scroll-snap-align: start;
+  }
+
+  .forecast-page #radar {
+    display: block;
+    order: 6;
+    padding: .72rem;
+    border: 0;
+    border-radius: 10px;
+    background: #1b2b3e !important;
+    box-shadow: none;
+  }
+
+  .forecast-page .radar-preview-head {
+    align-items: center;
+  }
+
+  .forecast-page .radar-launch-card h2 {
+    font-size: .9rem;
+  }
+
+  .forecast-page .radar-preview-station {
+    max-width: 45%;
+    font-size: .62rem;
+  }
+
+  .forecast-page .radar-preview-map,
+  .forecast-page .radar-preview-map img {
+    height: 118px;
+    min-height: 118px;
+  }
+
+  .forecast-page .radar-preview-status,
+  .forecast-page .radar-preview-cta {
+    font-size: .6rem;
+  }
+
+  .forecast-page #alertsCard {
+    order: 7;
+  }
+
+  .forecast-page #observations {
+    order: 8;
+  }
+
+  .forecast-page .forecast-workspace.is-detail-active #observations {
+    display: block;
+  }
+
+  .forecast-page .daily-card {
+    grid-template-rows: 19px 19px;
+    min-height: 44px;
+    padding: .15rem 0;
+  }
 }
