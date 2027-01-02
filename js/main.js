@@ -262,7 +262,13 @@ function renderCurrentFromSource(model, observation = null) {
       : Number.isFinite(Number(firstHour.windSpeedMph)) ? Math.round(Number(firstHour.windSpeedMph)) : null;
     const windDirection = observation?.windDirection || firstHour.windDirection || '';
     const humidity = Number.isFinite(Number(observation?.humidity)) ? `${Math.round(Number(observation.humidity))}%` : null;
-    const metrics = [`H: ${high}`, `L: ${low}`];
+    const apparentValue = Number.isFinite(Number(firstHour.apparentTemp))
+      ? Number(firstHour.apparentTemp)
+      : Number.parseFloat(String(elements.feelsNow?.textContent || '').replace(/[^0-9.-]/g, ''));
+    const apparent = Number.isFinite(apparentValue)
+      ? `Feels like ${Math.round(apparentValue)}°`
+      : null;
+    const metrics = apparent ? [apparent, `H: ${high}`, `L: ${low}`] : [`H: ${high}`, `L: ${low}`];
     if (windSpeed !== null) metrics.push(`${windDirection ? `${windDirection} ` : ''}${windSpeed} mph`);
     if (humidity) metrics.push(`Humidity ${humidity}`);
     elements.currentHeroMeta.textContent = metrics.join('  |  ');
