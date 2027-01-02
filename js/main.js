@@ -3,7 +3,7 @@ import { nwsAlertsByPoint, nwsCurrentObservationByPoint, reverseGeocodePlace } f
 import { renderMeteogram } from './chart.js?v=20261229-forecast-2';
 import { loadRecentSearches, normalizeStoredPlace, saveRecentSearch, setupSearch } from './search.js?v=20261229-location-cleanup-2';
 import { getForecastSource, getForecastSourceOptions } from './forecast/providerRegistry.js?v=20261231-forecast-refinement-3';
-import { buildForecastStory } from './forecast/storyEngine.js';
+import { buildForecastStory } from './forecast/storyEngine.js?v=20270102-forecast-story-2';
 import { fetchRadarStationCatalog, fetchStationRadarFrames, nearestStationForLocation } from './radar/stationFrameFetcher.js?v=20261231-radar-products-1';
 import { formatRadarAge, formatRadarDateTime } from './radar/frameFetcher.js?v=20261230-radar-cadence-1';
 import { createRadarMap } from './radar/maplibreRadarMap.js?v=20270101-radar-preview-1';

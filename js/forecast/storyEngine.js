@@ -33,9 +33,20 @@ function buildOutdoorWindow(hourly) {
   if (dryHours.length < 2) return null;
   const first = dryHours[0];
   const last = dryHours[dryHours.length - 1];
-  const firstTime = new Date(first.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const lastTime = new Date(last.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `Best outdoor window in the next 18 hours: approximately ${firstTime}–${lastTime}.`;
+  const firstDate = new Date(first.timestamp);
+  const lastDate = new Date(last.timestamp);
+  const firstDay = firstDate.toLocaleDateString([], { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const lastDay = lastDate.toLocaleDateString([], { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const timeOptions = { hour: 'numeric', minute: '2-digit' };
+  const firstTime = firstDate.toLocaleTimeString([], timeOptions);
+  const lastTime = lastDate.toLocaleTimeString([], timeOptions);
+  const firstLabel = firstDay === lastDay
+    ? firstTime
+    : `${firstDate.toLocaleDateString([], { weekday: 'short' })} ${firstTime}`;
+  const lastLabel = firstDay === lastDay
+    ? lastTime
+    : `${lastDate.toLocaleDateString([], { weekday: 'short' })} ${lastTime}`;
+  return `Best outdoor window across the next 18 hours: approximately ${firstLabel}–${lastLabel}.`;
 }
 
 export function buildForecastStory({ daily = [], hourly = [], alerts = [] } = {}) {
@@ -55,17 +66,17 @@ export function buildForecastStory({ daily = [], hourly = [], alerts = [] } = {}
   let body = 'The selected source has not supplied enough information for a plain-language summary yet.';
 
   if (today && nextPop !== null && nextPop >= 60) {
-    title = 'A wetter stretch is the main story.';
-    body = `Expect ${todayText} with precipitation becoming a meaningful part of the forecast${tomorrow ? ` as ${tomorrowText} follows` : ''}.`;
+    title = 'Precipitation is the main story.';
+    body = `Expect ${todayText} today, with the highest rain chance reaching ${formatPercent(nextPop)} in the current forecast window.`;
   } else if (today && nextPop !== null && nextPop >= 30) {
-    title = 'Some unsettled weather is possible.';
-    body = `The pattern leans ${todayText}, with a chance for precipitation${tomorrow ? ` around the transition into ${tomorrowText}` : ''}. Timing may still shift.`;
+    title = 'Watch the timing of precipitation.';
+    body = `The next forecast period is ${todayText}, with rain chances peaking near ${formatPercent(nextPop)}. Timing may still shift.`;
   } else if (today && high !== null && low !== null && high - low >= 20) {
-    title = 'A wide temperature range is the headline.';
-    body = `Temperatures span about ${Math.round(high - low)} degrees today, from ${formatTemperature(low)} to ${formatTemperature(high)}. Conditions are ${todayText}.`;
+    title = 'A wide temperature swing today.';
+    body = `Temperatures range from ${formatTemperature(low)} to ${formatTemperature(high)}, with ${todayText} conditions through the day.`;
   } else if (today) {
-    title = 'A relatively quiet forecast window.';
-    body = `The near-term pattern looks ${todayText}${tomorrow ? `, followed by ${tomorrowText}` : ''}.`;
+    title = 'A quieter weather window.';
+    body = `Expect ${todayText} today${tomorrow ? ` and ${tomorrowText} tomorrow` : ''}, with rain chances staying low in the current forecast.`;
   }
 
   if (alerts.length) {
