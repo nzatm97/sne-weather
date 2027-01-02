@@ -432,6 +432,24 @@ function imageCoordinates(bounds) {
   return [[west, north], [east, north], [east, south], [west, south]];
 }
 
+function normalizeArtifactBounds(bounds) {
+  if (!Array.isArray(bounds) || bounds.length !== 4) return null;
+  const values = bounds.map(Number);
+  if (values.some((value) => !Number.isFinite(value))) return null;
+  const [west, south, east, north] = values;
+  if (west >= east || south >= north || south < -85.05112878 || north > 85.05112878) return null;
+  return [west, south, east, north];
+}
+
+function artifactGeometryIssue(frame, run, manifest) {
+  const sourceProjection = frame?.crs || run?.crs || manifest?.crs;
+  const renderProjection = frame?.renderProjection || run?.renderProjection || manifest?.renderProjection;
+  if (sourceProjection !== 'EPSG:4326') return `source coordinates are ${sourceProjection || 'unspecified'}, not EPSG:4326`;
+  if (renderProjection !== 'EPSG:3857') return `render projection is ${renderProjection || 'unspecified'}, not EPSG:3857`;
+  if (!normalizeArtifactBounds(frame?.bbox || run?.bounds || manifest?.bounds)) return 'the frame has no valid geographic bounds';
+  return '';
+}
+
 function domainFillData(bounds) {
   const [[south, west], [north, east]] = bounds;
   return {
@@ -1699,9 +1717,9 @@ export function createModelViewer({
     // bbox is expressed in WGS84. MapLibre can then map the four WGS84 corners
     // into its own Web Mercator camera without the Plate Carrée vertical drift
     // that previously put Hartford south of its Cartopy location.
-    const bounds = frame?.bbox || currentRun?.bounds || artifactManifest?.bounds;
-    if (!Array.isArray(bounds) || bounds.length !== 4) return imageCoordinates(REGIONS.lower48.bounds);
-    const [west, south, east, north] = bounds.map(Number);
+    const bounds = normalizeArtifactBounds(frame?.bbox || currentRun?.bounds || artifactManifest?.bounds);
+    if (!bounds) throw new Error('The selected model frame has invalid geographic bounds.');
+    const [west, south, east, north] = bounds;
     return imageCoordinates([[south, west], [north, east]]);
   }
 
@@ -1737,6 +1755,12 @@ export function createModelViewer({
     const frame = nearestArtifactFrame(timeline.frames, currentHour);
     currentHour = frame.forecastHour;
     setTimeline(timeline.maxHour, timeline.step);
+    const geometryIssue = artifactGeometryIssue(frame, currentRun, artifactManifest);
+    if (geometryIssue) {
+      statusElement.textContent = `The selected model frame failed the projection check: ${geometryIssue}.`;
+      setReadout(field, frame.forecastHour, `${currentRun.modelLabel || modelLabel(currentModel)} · fixed run`, frame.validTime);
+      return;
+    }
     const url = artifactUrl(frame.src);
     if (!url) {
       statusElement.textContent = 'The selected model artifact has no usable frame URL.';

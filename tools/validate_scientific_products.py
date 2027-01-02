@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import struct
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -60,6 +62,39 @@ def valid_bbox(value) -> bool:
         and value[0] < value[2]
         and value[1] < value[3]
     )
+
+
+def bbox_contains(outer, inner) -> bool:
+    return (
+        valid_bbox(outer)
+        and valid_bbox(inner)
+        and outer[0] <= inner[0]
+        and outer[1] <= inner[1]
+        and outer[2] >= inner[2]
+        and outer[3] >= inner[3]
+    )
+
+
+def web_mercator_y(latitude: float) -> float:
+    bounded = max(-85.05112878, min(85.05112878, latitude))
+    return math.log(math.tan((math.pi / 4) + (math.radians(bounded) / 2)))
+
+
+def expected_web_mercator_aspect(bbox: list[float]) -> float:
+    west, south, east, north = bbox
+    projected_width = math.radians(east - west)
+    projected_height = web_mercator_y(north) - web_mercator_y(south)
+    return projected_height / projected_width
+
+
+def png_dimensions(path: Path):
+    try:
+        header = path.read_bytes()[:24]
+    except OSError:
+        return None
+    if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", header[16:24])
 
 
 def safe_asset_path(root: Path, value: str):
@@ -173,6 +208,12 @@ def main() -> int:
             schema = 0
         if schema < 2:
             fail(errors, "Manifest schema must be 2 or newer.")
+        if manifest.get("crs") != "EPSG:4326":
+            fail(errors, "Manifest geographic CRS must be EPSG:4326.")
+        if manifest.get("renderProjection") != "EPSG:3857":
+            fail(errors, "Manifest renderProjection must be EPSG:3857.")
+        if manifest.get("projection") not in {"WebMercator", "EPSG:3857"}:
+            fail(errors, "Manifest projection must declare WebMercator.")
         boundary_asset = manifest.get("boundaryAsset")
         if boundary_asset:
             if not isinstance(boundary_asset, str) or not boundary_asset:
@@ -219,6 +260,12 @@ def main() -> int:
                     fail(errors, f"{run_id}: duplicate product IDs.")
                 if not valid_bbox(run.get("bounds")):
                     fail(errors, f"{run_id}: invalid geographic bounds.")
+                if run.get("crs") != "EPSG:4326":
+                    fail(errors, f"{run_id}: geographic CRS must be EPSG:4326.")
+                if run.get("renderProjection") != "EPSG:3857":
+                    fail(errors, f"{run_id}: renderProjection must be EPSG:3857.")
+                if run.get("projection") not in {"WebMercator", "EPSG:3857"}:
+                    fail(errors, f"{run_id}: projection must declare WebMercator.")
                 for product in products:
                     product_id = product.get("id", "<unnamed product>")
                     frames = product.get("frames")
@@ -245,6 +292,8 @@ def main() -> int:
                                 fail(errors, f"{run_id}/{product_id}: validTime does not match issueTime + forecastHour for +{int(hour)}h.")
                         if not valid_bbox(frame.get("bbox")):
                             fail(errors, f"{run_id}/{product_id}: invalid frame bounds.")
+                        elif not bbox_contains(run.get("bounds"), frame.get("bbox")):
+                            fail(errors, f"{run_id}/{product_id}: frame bounds fall outside run bounds.")
                         if not isinstance(source, str) or not source:
                             fail(errors, f"{run_id}/{product_id}: frame is missing src.")
                             continue
@@ -264,6 +313,13 @@ def main() -> int:
                             continue
                         if signature != b"\x89PNG\r\n\x1a\n":
                             fail(errors, f"{run_id}/{product_id}: frame is not a PNG: {source}")
+                        dimensions = png_dimensions(frame_path)
+                        if dimensions and valid_bbox(frame.get("bbox")):
+                            width, height = dimensions
+                            actual_aspect = height / width if width else 0
+                            expected_aspect = expected_web_mercator_aspect(frame["bbox"])
+                            if expected_aspect <= 0 or abs((actual_aspect / expected_aspect) - 1) > 0.02:
+                                fail(errors, f"{run_id}/{product_id}: {source} aspect ratio is not a Web Mercator render for its bbox.")
                         for data_key in ("data", "scalarData"):
                             data_source = frame.get(data_key)
                             if data_source is not None:

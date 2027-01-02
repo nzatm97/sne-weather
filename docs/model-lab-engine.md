@@ -125,6 +125,16 @@ forecast frame and when the selected location changes. Live browser fields
 show the nearest returned browser-grid sample and label that limitation
 explicitly; they do not imply native-GRIB precision.
 
+The desktop alignment contract is enforced in two places. Model Lab refuses a
+fixed artifact whose metadata does not declare WGS84 source coordinates and
+EPSG:3857 rendering, rather than silently placing an unknown image into the
+map. The local scientific-product validator also checks every published PNG's
+pixel aspect against the spherical-Web-Mercator aspect implied by its
+geographic bounds. This catches a Plate Carrée frame or stale image before it
+can be promoted, while the marker, Cartopy/Natural Earth linework,
+OpenMapTiles labels, and model field continue to share MapLibre's single Web
+Mercator camera.
+
 The Model Lab now also supports explicit map-probe mode without changing the
 site-wide selected location. The user activates `Probe map` beside the
 timeline, then clicks or taps a location. The temporary probe marker and card
