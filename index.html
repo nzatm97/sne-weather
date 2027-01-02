@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20270102-forecast-phase1-1" />
+    <link rel="stylesheet" href="styles.css?v=20270102-hartford-dashboard-1" />
   </head>
   <body class="forecast-page">
     <div class="app-shell">
@@ -51,6 +51,17 @@
 
       <div class="app-main">
         <header class="app-topbar">
+          <a class="desktop-dashboard-brand" href="index.html" aria-label="SnezWeather home">
+            <span class="desktop-dashboard-brand__logo" aria-hidden="true"></span>
+          </a>
+          <span class="desktop-dashboard-divider" aria-hidden="true"></span>
+          <nav class="desktop-dashboard-nav" aria-label="Desktop primary navigation">
+            <a class="is-active" href="index.html" aria-current="page">Home</a>
+            <a href="index.html#hourly">Forecast</a>
+            <a href="radar.html">Radar</a>
+            <a href="model-lab.html">Model Lab</a>
+            <a href="about.html">About</a>
+          </nav>
           <div class="topbar-search search-wrap">
             <span class="search-symbol" aria-hidden="true">⌕</span>
             <label for="locationSearch" class="sr-only">Search for a location</label>
@@ -175,6 +186,29 @@
               </section>
             </aside>
           </main>
+
+          <section class="desktop-quick-links" aria-label="Weather workspaces">
+            <a class="desktop-quick-link" href="#observations">
+              <span class="desktop-quick-link__icon desktop-quick-link__icon--observations" aria-hidden="true"></span>
+              <span><strong>Observations</strong><small>Current conditions, temperature, wind, and more.</small></span>
+              <span class="desktop-quick-link__chevron" aria-hidden="true">›</span>
+            </a>
+            <a class="desktop-quick-link" href="radar.html">
+              <span class="desktop-quick-link__icon desktop-quick-link__icon--radar" aria-hidden="true"></span>
+              <span><strong>Radar Lab</strong><small>Interactive radar, NEXRAD products, and severe weather.</small></span>
+              <span class="desktop-quick-link__chevron" aria-hidden="true">›</span>
+            </a>
+            <a class="desktop-quick-link" href="model-lab.html">
+              <span class="desktop-quick-link__icon desktop-quick-link__icon--models" aria-hidden="true"></span>
+              <span><strong>Model Lab</strong><small>Explore model guidance, compare forecasts, and analyze trends.</small></span>
+              <span class="desktop-quick-link__chevron" aria-hidden="true">›</span>
+            </a>
+            <a class="desktop-quick-link" href="#observations">
+              <span class="desktop-quick-link__icon desktop-quick-link__icon--trends" aria-hidden="true"></span>
+              <span><strong>Weather Trends</strong><small>Meteograms and forecast trends for your location.</small></span>
+              <span class="desktop-quick-link__chevron" aria-hidden="true">›</span>
+            </a>
+          </section>
         </div>
       </div>
     </div>
