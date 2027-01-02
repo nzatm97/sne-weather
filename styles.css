@@ -4413,6 +4413,18 @@ body.snez-pseudo-fullscreen {
     border-radius: 18px;
   }
 
+  .forecast-page .weather-story .story-facts,
+  .forecast-page .weather-story .story-window {
+    display: none;
+  }
+
+  .forecast-page .weather-story .story-body {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
   .forecast-page .story-body {
     margin-bottom: .65rem;
   }
@@ -6871,6 +6883,177 @@ body {
   .forecast-page #observations { grid-column: 1 / 3; grid-row: 7; }
 }
 
+/* Responsive design-system correction: the same palette at every viewport,
+   plus a deliberate tablet/mobile shell instead of the desktop page-heading
+   leaking into the compact layout. */
+:root {
+  --sw-midnight: #07111e;
+  --sw-atmosphere: #1c2c40;
+  --sw-surface: #20364c;
+  --sw-sky: #5eaedb;
+  --sw-text: #e2eaf2;
+  --sw-muted: #9bb4c5;
+  --sw-line: #2d4f67;
+  --sw-radius: 12px;
+}
+
+@media (min-width: 901px) {
+  .forecast-page .desktop-dashboard-brand__logo {
+    background-size: 360px auto;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1240px) {
+  .forecast-page .desktop-dashboard-brand__logo {
+    background-size: 270px auto;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 900px) {
+  .forecast-page .mobile-header {
+    min-height: 96px;
+    padding: .8rem 1.25rem;
+    background: var(--sw-midnight);
+    border-bottom: 1px solid var(--sw-line);
+  }
+
+  .forecast-page .mobile-brand-logo {
+    display: inline-block;
+    width: 280px;
+    height: 66px;
+    flex: 0 0 280px;
+    background: url('assets/SNEZWEATHER-logo.png?v=20261225-airflow') left center / contain no-repeat;
+  }
+
+  .forecast-page .mobile-brand-wordmark {
+    display: none;
+  }
+
+  .forecast-page .mobile-header-page {
+    display: inline;
+    font-size: 1rem;
+  }
+
+  .forecast-page .app-topbar {
+    display: none;
+  }
+
+  .forecast-page .app-topbar.is-mobile-search-open {
+    display: grid;
+    position: sticky;
+    top: 96px;
+    z-index: 20;
+    min-height: 64px;
+    padding: .65rem 1rem;
+    background: var(--sw-atmosphere);
+    border-bottom: 1px solid var(--sw-line);
+  }
+
+  .forecast-page .status-row,
+  .forecast-page .page-heading {
+    display: none;
+  }
+
+  .forecast-page .app-content {
+    padding: 1rem 1.25rem calc(2rem + 72px + env(safe-area-inset-bottom));
+    background: var(--sw-midnight);
+  }
+
+  .forecast-page .forecast-workspace {
+    gap: .9rem;
+  }
+
+  .forecast-page .current-card,
+  .forecast-page .weather-story,
+  .forecast-page .forecast-rail .card,
+  .forecast-page .forecast-section-tabs,
+  .forecast-page #radar,
+  .forecast-page #observations {
+    border-color: var(--sw-line) !important;
+    background: var(--sw-atmosphere) !important;
+    color: var(--sw-text);
+  }
+
+  .forecast-page .current-card {
+    padding: 1.1rem;
+    border-radius: 18px;
+  }
+
+  .forecast-page .current-icon {
+    background: #29475f;
+  }
+
+  .forecast-page .forecast-section-tabs a.is-active {
+    color: #fff;
+    background: #4f86ad;
+  }
+
+  .forecast-page #hourly .hourly-grid {
+    display: flex;
+    gap: 0;
+    max-height: none;
+    margin-top: .45rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .forecast-page #hourly .mini-card--hourly {
+    display: grid;
+    flex: 0 0 126px;
+    grid-template-areas: 'title' 'icon' 'value' 'meta';
+    grid-template-columns: 1fr;
+    grid-template-rows: 1rem 2.4rem 1.25rem minmax(1.6rem, auto);
+    align-items: center;
+    justify-items: center;
+    min-height: 160px;
+    padding: .4rem .3rem;
+    border-right: 1px solid rgba(151, 190, 214, .16);
+    border-radius: 0;
+    background: transparent;
+    text-align: center;
+  }
+
+  .forecast-page #hourly .mini-card--hourly .weather-icon-svg {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 560px) {
+  .forecast-page .mobile-header {
+    background: var(--sw-midnight);
+    border-bottom-color: var(--sw-line);
+  }
+
+  .forecast-page .mobile-brand-logo {
+    display: inline-block;
+    width: min(205px, 58vw);
+    height: 46px;
+    flex: 0 0 min(205px, 58vw);
+    background: url('assets/SNEZWEATHER-logo.png?v=20261225-airflow') left center / contain no-repeat;
+  }
+
+  .forecast-page .mobile-brand-wordmark {
+    display: none;
+  }
+
+  .forecast-page .current-card,
+  .forecast-page .weather-story,
+  .forecast-page .forecast-rail .card,
+  .forecast-page .forecast-section-tabs,
+  .forecast-page #radar,
+  .forecast-page #observations {
+    border-color: var(--sw-line) !important;
+    background: var(--sw-atmosphere) !important;
+    color: var(--sw-text);
+  }
+
+  .forecast-page .mobile-nav {
+    background: var(--sw-midnight);
+    border-top-color: var(--sw-line);
+  }
+}
+
 @media (max-width: 900px) {
   .forecast-page .mobile-header,
   .forecast-page .mobile-nav,
@@ -6949,6 +7132,12 @@ body {
     height: 198px;
     min-height: 0;
     overflow: hidden;
+  }
+
+  .forecast-page #alertsCard {
+    height: 164px;
+    min-height: 164px;
+    align-self: start;
   }
 
   .forecast-page .current-card {
@@ -7189,12 +7378,21 @@ body {
 @media (min-width: 901px) and (max-width: 1240px) {
   .forecast-page .forecast-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(300px, .9fr);
-    grid-template-rows: minmax(214px, auto) 290px 290px auto auto auto;
+    grid-template-rows: 198px 116px 290px 290px auto auto auto;
   }
 
   .forecast-page .current-card { grid-column: 1; grid-row: 1; }
   .forecast-page .weather-story { grid-column: 2; grid-row: 1; }
-  .forecast-page #alertsCard { grid-column: 1 / 3; grid-row: 2; min-height: 118px; }
+  .forecast-page #alertsCard {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    width: 100%;
+    height: 116px;
+    min-height: 116px;
+    overflow: hidden;
+  }
+  .forecast-page #alertsCard details { padding: .75rem 1rem; }
+  .forecast-page #alertsCard .alerts-list { max-height: 42px; overflow: hidden; }
   .forecast-page #hourly { grid-column: 1; grid-row: 3; }
   .forecast-page #daily { grid-column: 2; grid-row: 3; }
   .forecast-page #radar { grid-column: 1 / 3; grid-row: 4; }
