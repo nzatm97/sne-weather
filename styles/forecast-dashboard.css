@@ -90,7 +90,7 @@
     display: block;
     width: 100%;
     height: 82px;
-    background: url("../assets/SNEZWEATHER-logo.png?v=20261225-airflow") left center / 440px auto no-repeat;
+    background: url("../assets/SNEZWEATHER-logo.png?v=20261225-airflow") left center / 400px auto no-repeat;
   }
 
   .forecast-page .desktop-dashboard-divider {
@@ -554,14 +554,22 @@
 
   .forecast-page #hourly .hourly-grid {
     display: flex;
-    height: 216px;
+    height: 208px;
     max-height: none;
     margin: 9px 0 0;
     align-items: flex-start;
-    overflow-x: auto;
+    overflow-x: scroll;
     overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    touch-action: pan-x;
+    cursor: grab;
     scrollbar-width: thin;
     scrollbar-color: #567e99 transparent;
+  }
+
+  .forecast-page #hourly .hourly-grid.is-dragging {
+    cursor: grabbing;
+    user-select: none;
   }
 
   .forecast-page #hourly .mini-card--hourly {
@@ -819,6 +827,7 @@
     align-items: center;
     gap: 12px;
     min-width: 0;
+    min-height: 116px;
     height: 116px;
     padding: 16px;
     border: 1px solid var(--dash-border);
@@ -955,7 +964,10 @@
     height: 112px;
     min-height: 112px;
   }
-  .forecast-page .desktop-quick-link { height: 112px; }
+  .forecast-page .desktop-quick-link {
+    height: 112px;
+    min-height: 112px;
+  }
   .forecast-page #recentLocationsCard { grid-column: 1; grid-row: 6; }
   .forecast-page #sourceNotesCard { grid-column: 2; grid-row: 6; }
   .forecast-page #observations { grid-column: 1 / 3; grid-row: 7; }
@@ -971,7 +983,7 @@
   }
 
   .forecast-page .desktop-dashboard-brand__logo {
-    background-size: 320px auto;
+    background-size: 300px auto;
   }
 
   .forecast-page .desktop-dashboard-nav {

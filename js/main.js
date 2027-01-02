@@ -886,6 +886,50 @@ function setupForecastSectionTabs() {
   });
 }
 
+function setupHourlyScroll() {
+  const container = elements.hourlyGrid;
+  if (!container) return;
+
+  let dragging = false;
+  let startX = 0;
+  let startScrollLeft = 0;
+
+  container.addEventListener('wheel', (event) => {
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || container.scrollWidth <= container.clientWidth) return;
+    event.preventDefault();
+    container.scrollLeft += event.deltaY;
+  }, { passive: false });
+
+  container.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragging = true;
+    startX = event.clientX;
+    startScrollLeft = container.scrollLeft;
+    container.classList.add('is-dragging');
+    container.setPointerCapture?.(event.pointerId);
+  });
+
+  container.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    container.scrollLeft = startScrollLeft - (event.clientX - startX);
+  });
+
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    container.classList.remove('is-dragging');
+    if (event?.pointerId !== undefined && container.hasPointerCapture?.(event.pointerId)) {
+      container.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  container.addEventListener('pointerup', stopDragging);
+  container.addEventListener('pointercancel', stopDragging);
+  container.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') stopDragging(event);
+  });
+}
+
 function setupControls() {
   elements.meteogramRange.addEventListener('change', () => {
     if (!latestMeteogramForecast) return;
@@ -945,6 +989,7 @@ function setupControls() {
 async function init() {
   setupForecastSourceOptions();
   setupForecastSectionTabs();
+  setupHourlyScroll();
   setupControls();
   setupSearch({
     input: elements.searchInput,
