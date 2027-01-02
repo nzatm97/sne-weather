@@ -648,7 +648,10 @@ function renderAlerts(alerts) {
 
   latestAlerts = alerts;
   const alertsCard = document.getElementById('alertsCard');
-  if (alertsCard) alertsCard.hidden = alerts.length === 0;
+  if (alertsCard) {
+    alertsCard.hidden = false;
+    alertsCard.classList.toggle('has-alerts', alerts.length > 0);
+  }
   elements.alertsList.innerHTML = '';
   if (!alerts.length) {
     elements.alertsList.innerHTML = '<li class="muted">No active NWS alerts for this forecast zone.</li>';
