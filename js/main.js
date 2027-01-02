@@ -16,6 +16,7 @@ const BAS_WEATHER_ICON_BASE = 'https://cdn.jsdelivr.net/gh/basmilius/weather-ico
 const elements = {
   status: document.getElementById('status'),
   currentPlace: document.getElementById('currentPlace'),
+  desktopPlaceUpdated: document.getElementById('desktopPlaceUpdated'),
   topbarSource: document.getElementById('topbarSource'),
   searchInput: document.getElementById('locationSearch'),
   searchResults: document.getElementById('searchResults'),
@@ -30,6 +31,7 @@ const elements = {
   windNow: document.getElementById('windNow'),
   summaryNow: document.getElementById('summaryNow'),
   currentUpdated: document.getElementById('currentUpdated'),
+  currentHeroMeta: document.getElementById('currentHeroMeta'),
   weatherStoryTitle: document.getElementById('weatherStoryTitle'),
   weatherStorySource: document.getElementById('weatherStorySource'),
   weatherStoryBody: document.getElementById('weatherStoryBody'),
@@ -213,6 +215,12 @@ function renderCurrent(data, observation = null, sourceLabel = 'Open-Meteo curre
       : 'latest available cycle';
     elements.mobileCurrentObserved.textContent = `Observed at ${observedTime}`;
   }
+  if (elements.desktopPlaceUpdated) {
+    const updatedTime = timestamp && !Number.isNaN(timestamp.valueOf())
+      ? timestamp.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+      : 'latest available cycle';
+    elements.desktopPlaceUpdated.textContent = `Updated ${updatedTime}`;
+  }
   if (elements.mobileCurrentPlace) elements.mobileCurrentPlace.textContent = activeLocation.name;
   if (elements.mobileCurrentWindSource) {
     const direction = liveObservation?.windDirection ? `${liveObservation.windDirection} ` : '';
@@ -244,6 +252,21 @@ function renderCurrentFromSource(model, observation = null) {
       time: firstHour.timestamp
     }
   }, observation, model?.sourceLabel || 'Selected forecast source');
+
+  if (elements.currentHeroMeta) {
+    const day = etFilterDaily(model?.daily || [])[0];
+    const high = Number.isFinite(Number(day?.high)) ? `${Math.round(Number(day.high))}°` : '--';
+    const low = Number.isFinite(Number(day?.low)) ? `${Math.round(Number(day.low))}°` : '--';
+    const windSpeed = Number.isFinite(Number(observation?.windSpeedMph))
+      ? Math.round(Number(observation.windSpeedMph))
+      : Number.isFinite(Number(firstHour.windSpeedMph)) ? Math.round(Number(firstHour.windSpeedMph)) : null;
+    const windDirection = observation?.windDirection || firstHour.windDirection || '';
+    const humidity = Number.isFinite(Number(observation?.humidity)) ? `${Math.round(Number(observation.humidity))}%` : null;
+    const metrics = [`H: ${high}`, `L: ${low}`];
+    if (windSpeed !== null) metrics.push(`${windDirection ? `${windDirection} ` : ''}${windSpeed} mph`);
+    if (humidity) metrics.push(`Humidity ${humidity}`);
+    elements.currentHeroMeta.textContent = metrics.join('  |  ');
+  }
 }
 
 function renderMobileCurrentRange(model) {

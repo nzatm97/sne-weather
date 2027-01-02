@@ -65,7 +65,7 @@
           <div class="topbar-search search-wrap">
             <span class="search-symbol" aria-hidden="true">⌕</span>
             <label for="locationSearch" class="sr-only">Search for a location</label>
-            <input id="locationSearch" type="search" placeholder="Search for a location…" autocomplete="off" />
+            <input id="locationSearch" type="search" placeholder="Search location..." autocomplete="off" />
             <ul id="searchResults" class="search-results" aria-label="Location suggestions"></ul>
           </div>
           <button id="myLocationBtn" class="btn btn-ghost topbar-location" type="button">Use my location</button>
@@ -79,9 +79,13 @@
           </div>
 
           <section class="page-heading">
-            <div>
-              <p class="eyebrow">Local forecast <span aria-hidden="true">·</span> updated automatically</p>
-              <h1 id="currentPlace">Hartford, CT</h1>
+            <div class="desktop-location-heading">
+              <span class="desktop-location-pin" aria-hidden="true"></span>
+              <div>
+                <h1 id="currentPlace">Hartford, CT</h1>
+                <p id="desktopPlaceUpdated" class="desktop-place-updated">Updated automatically</p>
+              </div>
+              <span class="desktop-location-chevron" aria-hidden="true">⌄</span>
             </div>
             <div class="source-picker">
               <label for="forecastSource">Forecast source</label>
@@ -107,6 +111,7 @@
                     <p id="currentUpdated" class="muted current-updated">NOAA/NWS observation · updating…</p>
                   </div>
                 </div>
+                <p id="currentHeroMeta" class="current-hero-meta"></p>
                 <p id="mobileCurrentRange" class="mobile-current-range"></p>
                 <p id="mobileCurrentWindSource" class="mobile-current-wind-source"></p>
                 <div class="current-metrics">
@@ -185,9 +190,7 @@
                 <a href="about.html#methodology">Read the source notes</a>
               </section>
             </aside>
-          </main>
-
-          <section class="desktop-quick-links" aria-label="Weather workspaces">
+            <section class="desktop-quick-links" aria-label="Weather workspaces">
             <a class="desktop-quick-link" href="#observations">
               <span class="desktop-quick-link__icon desktop-quick-link__icon--observations" aria-hidden="true"></span>
               <span><strong>Observations</strong><small>Current conditions, temperature, wind, and more.</small></span>
@@ -208,7 +211,8 @@
               <span><strong>Weather Trends</strong><small>Meteograms and forecast trends for your location.</small></span>
               <span class="desktop-quick-link__chevron" aria-hidden="true">›</span>
             </a>
-          </section>
+            </section>
+          </main>
         </div>
       </div>
     </div>
@@ -232,6 +236,6 @@
 
     <script src="assets/vendor/chart.umd.min.js"></script>
     <script type="module" src="js/appShell.js?v=20270101-mobile-shell-3"></script>
-    <script type="module" src="js/main.js?v=20270102-forecast-phase1-2"></script>
+    <script type="module" src="js/main.js?v=20270102-hartford-dashboard-2"></script>
   </body>
 </html>
